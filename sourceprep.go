@@ -3,15 +3,23 @@ package phplint
 import (
 	"bytes"
 	"fmt"
-	"strings"
 
 	"github.com/shyim/go-phplint/internal/token"
 )
 
-type sourceLayout struct {
-	classMember   []bool
-	classKind     []string
-	functionParam []bool
+type classScopeKind uint8
+
+const (
+	classScopeNone classScopeKind = iota
+	classScopeClass
+	classScopeTrait
+	classScopeInterface
+	classScopeEnum
+)
+
+type classFrame struct {
+	depth int
+	kind  classScopeKind
 }
 
 func prepareSource(source []byte, tokens []*token.Token, version Version, filename string) []Diagnostic {
@@ -20,108 +28,176 @@ func prepareSource(source []byte, tokens []*token.Token, version Version, filena
 	}
 
 	var diagnostics []Diagnostic
-	layout := analyzeLayout(tokens)
-
-	prepareNumericLiteralSeparators(tokens, version, filename, &diagnostics)
-	prepareTypedClassConstants(source, tokens, layout, version, filename, &diagnostics)
-	prepareReadonlyAnonymousClasses(source, tokens, version, filename, &diagnostics)
-	prepareDynamicClassConstants(source, tokens, version, filename, &diagnostics)
-	preparePropertyHooks(source, tokens, layout, version, filename, &diagnostics)
-	prepareUnparenthesizedNewDereference(source, tokens, version, filename, &diagnostics)
-	preparePipes(source, tokens, version, filename, &diagnostics)
-	prepareVoidCasts(source, tokens, version, filename, &diagnostics)
-	prepareCloneWith(source, tokens, version, filename, &diagnostics)
-	prepareConstantAttributes(source, tokens, layout, version, filename, &diagnostics)
-	prepareFinalPromotedProperties(source, tokens, layout, version, filename, &diagnostics)
-
-	return diagnostics
-}
-
-func prepareNumericLiteralSeparators(
-	tokens []*token.Token,
-	version Version,
-	filename string,
-	diagnostics *[]Diagnostic,
-) {
-	for _, current := range tokens {
-		if current.ID != token.T_LNUMBER && current.ID != token.T_DNUMBER {
-			continue
-		}
-		if !bytes.ContainsRune(current.Value, '_') {
-			continue
-		}
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			current,
-			current,
-			version,
-			PHP74,
-			"numeric literal separators",
-		)
-	}
-}
-
-func analyzeLayout(tokens []*token.Token) sourceLayout {
-	layout := sourceLayout{
-		classMember:   make([]bool, len(tokens)),
-		classKind:     make([]string, len(tokens)),
-		functionParam: make([]bool, len(tokens)),
-	}
 
 	braceDepth := 0
-	type classFrame struct {
-		depth int
-		kind  string
-	}
-	var classes []classFrame
-	pendingClassKind := ""
+	var classesBuf [8]classFrame
+	classes := classesBuf[:0]
+	pendingClassKind := classScopeNone
 
 	parenDepth := 0
-	var functionParamDepths []int
+	var paramDepthsBuf [8]int
+	functionParamDepths := paramDepthsBuf[:0]
 	pendingFunction := false
 
-	for index, current := range tokens {
-		if len(classes) > 0 && braceDepth == classes[len(classes)-1].depth {
-			layout.classMember[index] = true
-			layout.classKind[index] = classes[len(classes)-1].kind
-		}
-		if len(functionParamDepths) > 0 && parenDepth >= functionParamDepths[len(functionParamDepths)-1] {
-			layout.functionParam[index] = true
-		}
+	// Skip markers preserve the exact per-pass skip semantics of the original
+	// multi-pass checks without advancing the shared layout cursor.
+	dynConstSkipUntil := -1
+	hookSkipUntil := -1
+	newDerefSkipUntil := -1
+	pipeSkipUntil := -1
+	voidCastSkipUntil := -1
+	cloneSkipUntil := -1
+	constAttrSkipUntil := -1
 
-		switch current.ID {
-		case token.T_CLASS:
-			if index == 0 || tokens[index-1].ID != token.T_PAAMAYIM_NEKUDOTAYIM {
-				pendingClassKind = "class"
+	checkNumSep := version < PHP74
+	checkPHP83 := version < PHP83
+	checkPHP84 := version < PHP84
+	checkPHP85 := version < PHP85
+	checkConstAttr := version >= PHP80 && version < PHP85
+
+	n := len(tokens)
+	for index := 0; index < n; index++ {
+		current := tokens[index]
+		id := current.ID
+
+		switch id {
+		case token.T_LNUMBER, token.T_DNUMBER:
+			if checkNumSep && bytes.IndexByte(current.Value, '_') >= 0 {
+				addFeatureDiagnostic(
+					&diagnostics,
+					filename,
+					current,
+					current,
+					version,
+					PHP74,
+					"numeric literal separators",
+				)
 			}
-		case token.T_TRAIT:
-			pendingClassKind = "trait"
-		case token.T_INTERFACE:
-			pendingClassKind = "interface"
-		case token.T_ENUM:
-			pendingClassKind = "enum"
-		case token.T_FUNCTION, token.T_FN:
-			pendingFunction = true
-		case token.ID('{'), token.T_PROPERTY_HOOKS:
+
+		case token.T_CONST:
+			if len(classes) > 0 && braceDepth == classes[len(classes)-1].depth {
+				checkTypedClassConstant(tokens, index, version, filename, &diagnostics)
+			}
+
+		case token.T_NEW:
+			if checkPHP83 && index+2 < n &&
+				isReadonlyToken(tokens[index+1]) &&
+				tokens[index+2].ID == token.T_CLASS {
+				addFeatureDiagnostic(
+					&diagnostics,
+					filename,
+					tokens[index+1],
+					tokens[index+1],
+					version,
+					PHP83,
+					"readonly anonymous classes",
+				)
+			}
+			if checkPHP84 && index+3 < n && index > newDerefSkipUntil {
+				if skip := checkUnparenthesizedNewDereference(tokens, index, version, filename, &diagnostics); skip >= 0 {
+					newDerefSkipUntil = skip
+				}
+			}
+
+		case token.T_PAAMAYIM_NEKUDOTAYIM:
+			if checkPHP83 && index+2 < n && index > dynConstSkipUntil && tokens[index+1].ID == token.ID('{') {
+				if closeIndex := matchingToken(tokens, index+1, token.ID('{'), token.ID('}')); closeIndex >= 0 {
+					addFeatureDiagnostic(
+						&diagnostics,
+						filename,
+						tokens[index+1],
+						tokens[closeIndex],
+						version,
+						PHP83,
+						"dynamic class constant fetch",
+					)
+					dynConstSkipUntil = closeIndex
+				}
+			}
+
+		case token.T_PROPERTY_HOOKS:
+			if index+1 < n && index > hookSkipUntil {
+				inClassMember := len(classes) > 0 && braceDepth == classes[len(classes)-1].depth
+				curClassKind := classScopeNone
+				if inClassMember {
+					curClassKind = classes[len(classes)-1].kind
+				}
+				inFunctionParam := len(functionParamDepths) > 0 && parenDepth >= functionParamDepths[len(functionParamDepths)-1]
+				if skip := checkPropertyHook(tokens, index, inFunctionParam, inClassMember, curClassKind, version, filename, &diagnostics); skip >= 0 {
+					hookSkipUntil = skip
+				}
+			}
 			braceDepth++
-			if pendingClassKind != "" {
+			if pendingClassKind != classScopeNone {
 				classes = append(classes, classFrame{depth: braceDepth, kind: pendingClassKind})
-				pendingClassKind = ""
+				pendingClassKind = classScopeNone
 			}
-		case token.ID('}'):
-			if len(classes) > 0 && classes[len(classes)-1].depth == braceDepth {
-				classes = classes[:len(classes)-1]
+
+		case token.T_PIPE:
+			if checkPHP85 && index+1 < n && index > pipeSkipUntil {
+				addFeatureDiagnostic(
+					&diagnostics,
+					filename,
+					current,
+					current,
+					version,
+					PHP85,
+					"the pipe operator",
+				)
 			}
-			if braceDepth > 0 {
-				braceDepth--
+
+		case token.ID('|'):
+			if checkPHP85 && index+1 < n && index > pipeSkipUntil &&
+				tokens[index+1].ID == token.ID('>') &&
+				tokenEnd(current) == tokenStart(tokens[index+1]) {
+				addFeatureDiagnostic(
+					&diagnostics,
+					filename,
+					current,
+					tokens[index+1],
+					version,
+					PHP85,
+					"the pipe operator",
+				)
+				pipeSkipUntil = index + 1
 			}
+
+		case token.T_VOID_CAST:
+			if checkPHP85 && index > voidCastSkipUntil {
+				addFeatureDiagnostic(
+					&diagnostics,
+					filename,
+					current,
+					current,
+					version,
+					PHP85,
+					"void casts",
+				)
+			}
+
 		case token.ID('('):
+			if checkPHP85 && index > voidCastSkipUntil &&
+				index+3 < n &&
+				tokenIsWord(tokens[index+1], "void") &&
+				tokens[index+2].ID == token.ID(')') &&
+				canStartExpression(tokens[index+3]) {
+				addFeatureDiagnostic(
+					&diagnostics,
+					filename,
+					current,
+					tokens[index+2],
+					version,
+					PHP85,
+					"void casts",
+				)
+				voidCastSkipUntil = index + 2
+			}
 			parenDepth++
 			if pendingFunction {
 				functionParamDepths = append(functionParamDepths, parenDepth)
 				pendingFunction = false
 			}
+
 		case token.ID(')'):
 			if len(functionParamDepths) > 0 &&
 				functionParamDepths[len(functionParamDepths)-1] == parenDepth {
@@ -130,62 +206,199 @@ func analyzeLayout(tokens []*token.Token) sourceLayout {
 			if parenDepth > 0 {
 				parenDepth--
 			}
+
+		case token.T_CLONE:
+			if checkPHP85 && index+3 < n && index > cloneSkipUntil &&
+				tokens[index+1].ID == token.ID('(') &&
+				!isMethodNameUse(tokens, index) {
+				if closeIndex := matchingToken(tokens, index+1, token.ID('('), token.ID(')')); closeIndex >= 0 &&
+					hasTopLevelComma(tokens, index+2, closeIndex) {
+					addFeatureDiagnostic(
+						&diagnostics,
+						filename,
+						current,
+						tokens[closeIndex],
+						version,
+						PHP85,
+						"clone-with",
+					)
+					cloneSkipUntil = closeIndex
+				}
+			}
+
+		case token.T_ATTRIBUTE:
+			if checkConstAttr && index > constAttrSkipUntil {
+				closeIndex := matchingAttributeEnd(tokens, index)
+				if closeIndex >= 0 && closeIndex+1 < n &&
+					tokens[closeIndex+1].ID == token.T_CONST &&
+					!classMemberAfterSpan(tokens, index, closeIndex+1, braceDepth, classes, pendingClassKind) {
+					addFeatureDiagnostic(
+						&diagnostics,
+						filename,
+						current,
+						tokens[closeIndex],
+						version,
+						PHP85,
+						"attributes on constants",
+					)
+					constAttrSkipUntil = closeIndex
+				}
+			}
+
+		case token.T_FINAL:
+			if checkPHP85 && len(functionParamDepths) > 0 && parenDepth >= functionParamDepths[len(functionParamDepths)-1] {
+				checkFinalPromotedProperty(tokens, index, version, filename, &diagnostics)
+			}
+
+		case token.T_CLASS:
+			if index == 0 || tokens[index-1].ID != token.T_PAAMAYIM_NEKUDOTAYIM {
+				pendingClassKind = classScopeClass
+			}
+
+		case token.T_TRAIT:
+			pendingClassKind = classScopeTrait
+
+		case token.T_INTERFACE:
+			pendingClassKind = classScopeInterface
+
+		case token.T_ENUM:
+			pendingClassKind = classScopeEnum
+
+		case token.T_FUNCTION, token.T_FN:
+			pendingFunction = true
+
+		case token.ID('{'):
+			braceDepth++
+			if pendingClassKind != classScopeNone {
+				classes = append(classes, classFrame{depth: braceDepth, kind: pendingClassKind})
+				pendingClassKind = classScopeNone
+			}
+
+		case token.ID('}'):
+			if len(classes) > 0 && classes[len(classes)-1].depth == braceDepth {
+				classes = classes[:len(classes)-1]
+			}
+			if braceDepth > 0 {
+				braceDepth--
+			}
 		}
 	}
 
-	return layout
+	return diagnostics
 }
 
-func prepareTypedClassConstants(
-	source []byte,
+func classMemberAfterSpan(
 	tokens []*token.Token,
-	layout sourceLayout,
+	start, target int,
+	braceDepth int,
+	classes []classFrame,
+	pendingClassKind classScopeKind,
+) bool {
+	// Fast path: attributes rarely contain braces or class keywords.
+	hasScopeToken := false
+	for i := start; i < target; i++ {
+		switch tokens[i].ID {
+		case token.ID('{'), token.T_PROPERTY_HOOKS, token.ID('}'),
+			token.T_CLASS, token.T_TRAIT, token.T_INTERFACE, token.T_ENUM:
+			hasScopeToken = true
+		}
+		if hasScopeToken {
+			break
+		}
+	}
+	if !hasScopeToken {
+		return len(classes) > 0 && braceDepth == classes[len(classes)-1].depth
+	}
+
+	var localBuf [8]classFrame
+	localClasses := append(localBuf[:0], classes...)
+	for i := start; i < target; i++ {
+		switch tokens[i].ID {
+		case token.T_CLASS:
+			if i == 0 || tokens[i-1].ID != token.T_PAAMAYIM_NEKUDOTAYIM {
+				pendingClassKind = classScopeClass
+			}
+		case token.T_TRAIT:
+			pendingClassKind = classScopeTrait
+		case token.T_INTERFACE:
+			pendingClassKind = classScopeInterface
+		case token.T_ENUM:
+			pendingClassKind = classScopeEnum
+		case token.ID('{'), token.T_PROPERTY_HOOKS:
+			braceDepth++
+			if pendingClassKind != classScopeNone {
+				localClasses = append(localClasses, classFrame{depth: braceDepth, kind: pendingClassKind})
+				pendingClassKind = classScopeNone
+			}
+		case token.ID('}'):
+			if len(localClasses) > 0 && localClasses[len(localClasses)-1].depth == braceDepth {
+				localClasses = localClasses[:len(localClasses)-1]
+			}
+			if braceDepth > 0 {
+				braceDepth--
+			}
+		}
+	}
+	return len(localClasses) > 0 && braceDepth == localClasses[len(localClasses)-1].depth
+}
+
+func checkTypedClassConstant(
+	tokens []*token.Token,
+	index int,
 	version Version,
 	filename string,
 	diagnostics *[]Diagnostic,
 ) {
-	for index, current := range tokens {
-		if current.ID != token.T_CONST || !layout.classMember[index] {
-			continue
-		}
+	equal := findBefore3(tokens, index+1, token.ID('='), token.ID(';'), token.ID('{'), token.ID('}'))
+	if equal < index+2 {
+		return
+	}
 
-		equal := findBefore(tokens, index+1, token.ID('='), token.ID(';'), token.ID('{'), token.ID('}'))
-		if equal < index+2 {
-			continue
-		}
+	name := equal - 1
+	if !isIdentifierToken(tokens[name]) {
+		return
+	}
 
-		name := equal - 1
-		if !isIdentifierToken(tokens[name]) {
-			continue
-		}
+	typeStart := index + 1
+	if typeStart == name {
+		return
+	}
 
-		typeStart := index + 1
-		if typeStart == name {
-			continue
-		}
-
-		if version >= PHP83 {
-			validateTypedClassConstantDeclaration(
-				tokens,
-				typeStart,
-				name,
-				equal,
-				filename,
-				diagnostics,
-			)
-		}
-		blankRange(source, tokenStart(tokens[typeStart]), tokenStart(tokens[name]))
-		addFeatureDiagnostic(
-			diagnostics,
+	if version >= PHP83 {
+		validateTypedClassConstantDeclaration(
+			tokens,
+			typeStart,
+			name,
+			equal,
 			filename,
-			tokens[typeStart],
-			tokens[name-1],
-			version,
-			PHP83,
-			"typed class constants",
+			diagnostics,
 		)
 	}
+	addFeatureDiagnostic(
+		diagnostics,
+		filename,
+		tokens[typeStart],
+		tokens[name-1],
+		version,
+		PHP83,
+		"typed class constants",
+	)
 }
+
+type constTypeMask uint16
+
+const (
+	constTypeMixed constTypeMask = 1 << iota
+	constTypeInt
+	constTypeFloat
+	constTypeString
+	constTypeTrue
+	constTypeFalse
+	constTypeBool
+	constTypeNull
+	constTypeArray
+	constTypeIterable
+)
 
 func validateTypedClassConstantDeclaration(
 	tokens []*token.Token,
@@ -193,28 +406,93 @@ func validateTypedClassConstantDeclaration(
 	filename string,
 	diagnostics *[]Diagnostic,
 ) {
-	typeNames := make(map[string]bool)
+	var mask constTypeMask
 	nullable := false
 	for index := typeStart; index < name; index++ {
-		value := strings.ToLower(string(tokens[index].Value))
-		switch value {
-		case "?":
-			nullable = true
-		case "void", "never", "callable":
-			addSourceDiagnostic(
-				diagnostics,
-				filename,
-				tokens[index],
-				tokens[index],
-				fmt.Sprintf("class constants cannot have type %s", value),
-			)
-		case "", "|", "&", "(", ")", "\\":
-		default:
-			typeNames[value] = true
+		val := tokens[index].Value
+		if len(val) == 1 {
+			if val[0] == '?' {
+				nullable = true
+			}
+			continue
+		}
+		switch len(val) {
+		case 3:
+			if equalFoldASCIIBytes(val, "int") {
+				mask |= constTypeInt
+			}
+		case 4:
+			switch val[0] | 0x20 {
+			case 'b':
+				if equalFoldASCIIBytes(val, "bool") {
+					mask |= constTypeBool
+				}
+			case 'n':
+				if equalFoldASCIIBytes(val, "null") {
+					mask |= constTypeNull
+				}
+			case 't':
+				if equalFoldASCIIBytes(val, "true") {
+					mask |= constTypeTrue
+				}
+			case 'v':
+				if equalFoldASCIIBytes(val, "void") {
+					addSourceDiagnostic(
+						diagnostics,
+						filename,
+						tokens[index],
+						tokens[index],
+						"class constants cannot have type void",
+					)
+				}
+			}
+		case 5:
+			switch val[0] | 0x20 {
+			case 'a':
+				if equalFoldASCIIBytes(val, "array") {
+					mask |= constTypeArray
+				}
+			case 'f':
+				if equalFoldASCIIBytes(val, "float") {
+					mask |= constTypeFloat
+				} else if equalFoldASCIIBytes(val, "false") {
+					mask |= constTypeFalse
+				}
+			case 'm':
+				if equalFoldASCIIBytes(val, "mixed") {
+					mask |= constTypeMixed
+				}
+			case 'n':
+				if equalFoldASCIIBytes(val, "never") {
+					addSourceDiagnostic(
+						diagnostics,
+						filename,
+						tokens[index],
+						tokens[index],
+						"class constants cannot have type never",
+					)
+				}
+			}
+		case 6:
+			if equalFoldASCIIBytes(val, "string") {
+				mask |= constTypeString
+			}
+		case 8:
+			if equalFoldASCIIBytes(val, "iterable") {
+				mask |= constTypeIterable
+			} else if equalFoldASCIIBytes(val, "callable") {
+				addSourceDiagnostic(
+					diagnostics,
+					filename,
+					tokens[index],
+					tokens[index],
+					"class constants cannot have type callable",
+				)
+			}
 		}
 	}
 	if nullable {
-		typeNames["null"] = true
+		mask |= constTypeNull
 	}
 
 	equal := firstEqual
@@ -222,7 +500,7 @@ func validateTypedClassConstantDeclaration(
 		end, separator := constantValueEnd(tokens, equal+1)
 		if end > equal+1 {
 			kind, known := constantLiteralKind(tokens, equal+1, end)
-			if known && !constantLiteralMatchesType(kind, typeNames) {
+			if known && !constantLiteralMatchesType(kind, mask) {
 				addSourceDiagnostic(
 					diagnostics,
 					filename,
@@ -327,162 +605,103 @@ func constantLiteralKind(tokens []*token.Token, start, end int) (string, bool) {
 		return "array", true
 	}
 
-	switch strings.ToLower(string(tokens[start].Value)) {
-	case "true":
-		return "true", true
-	case "false":
-		return "false", true
-	case "null":
-		return "null", true
-	default:
-		return "", false
+	val := tokens[start].Value
+	switch len(val) {
+	case 4:
+		if equalFoldASCIIBytes(val, "true") {
+			return "true", true
+		}
+		if equalFoldASCIIBytes(val, "null") {
+			return "null", true
+		}
+	case 5:
+		if equalFoldASCIIBytes(val, "false") {
+			return "false", true
+		}
 	}
+	return "", false
 }
 
-func constantLiteralMatchesType(kind string, typeNames map[string]bool) bool {
-	if typeNames["mixed"] {
+func constantLiteralMatchesType(kind string, mask constTypeMask) bool {
+	if mask&constTypeMixed != 0 {
 		return true
 	}
 	switch kind {
 	case "int":
-		return typeNames["int"] || typeNames["float"]
+		return mask&(constTypeInt|constTypeFloat) != 0
 	case "float":
-		return typeNames["float"]
+		return mask&constTypeFloat != 0
 	case "string":
-		return typeNames["string"]
+		return mask&constTypeString != 0
 	case "true":
-		return typeNames["true"] || typeNames["bool"]
+		return mask&(constTypeTrue|constTypeBool) != 0
 	case "false":
-		return typeNames["false"] || typeNames["bool"]
+		return mask&(constTypeFalse|constTypeBool) != 0
 	case "null":
-		return typeNames["null"]
+		return mask&constTypeNull != 0
 	case "array":
-		return typeNames["array"] || typeNames["iterable"]
+		return mask&(constTypeArray|constTypeIterable) != 0
 	default:
 		return true
 	}
 }
 
-func prepareReadonlyAnonymousClasses(
-	source []byte,
+func checkPropertyHook(
 	tokens []*token.Token,
+	index int,
+	inFunctionParam, inClassMember bool,
+	curClassKind classScopeKind,
 	version Version,
 	filename string,
 	diagnostics *[]Diagnostic,
-) {
-	for index := 0; index+2 < len(tokens); index++ {
-		if tokens[index].ID != token.T_NEW ||
-			!isReadonlyToken(tokens[index+1]) ||
-			tokens[index+2].ID != token.T_CLASS {
-			continue
+) int {
+	if propertyHookNameIndex(tokens, index+1, len(tokens)) < 0 {
+		return -1
+	}
+	var declarationStart int
+	switch {
+	case inFunctionParam:
+		declarationStart = parameterStart(tokens, index)
+	case inClassMember:
+		if !looksLikePropertyDeclaration(tokens, index) {
+			return -1
 		}
+		declarationStart = classMemberStart(tokens, index)
+	default:
+		return -1
+	}
 
-		blankToken(source, tokens[index+1])
-		addFeatureDiagnostic(
-			diagnostics,
+	closeIndex := matchingHookBlock(tokens, index)
+	if closeIndex < 0 {
+		return -1
+	}
+
+	if version >= PHP84 {
+		validatePropertyHookBlock(
+			tokens,
+			curClassKind == classScopeInterface,
+			declarationStart,
+			index,
+			closeIndex,
 			filename,
-			tokens[index+1],
-			tokens[index+1],
-			version,
-			PHP83,
-			"readonly anonymous classes",
+			diagnostics,
 		)
 	}
-}
-
-func prepareDynamicClassConstants(
-	source []byte,
-	tokens []*token.Token,
-	version Version,
-	filename string,
-	diagnostics *[]Diagnostic,
-) {
-	for index := 0; index+2 < len(tokens); index++ {
-		if tokens[index].ID != token.T_PAAMAYIM_NEKUDOTAYIM ||
-			tokens[index+1].ID != token.ID('{') {
-			continue
-		}
-
-		closeIndex := matchingToken(tokens, index+1, token.ID('{'), token.ID('}'))
-		if closeIndex < 0 {
-			continue
-		}
-
-		replaceRange(source, tokenStart(tokens[index+1]), tokenEnd(tokens[closeIndex]), []byte("$x"))
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			tokens[index+1],
-			tokens[closeIndex],
-			version,
-			PHP83,
-			"dynamic class constant fetch",
-		)
-		index = closeIndex
-	}
-}
-
-func preparePropertyHooks(
-	source []byte,
-	tokens []*token.Token,
-	layout sourceLayout,
-	version Version,
-	filename string,
-	diagnostics *[]Diagnostic,
-) {
-	for index := 0; index+1 < len(tokens); index++ {
-		if tokens[index].ID != token.T_PROPERTY_HOOKS {
-			continue
-		}
-		if propertyHookNameIndex(tokens, index+1, len(tokens)) < 0 {
-			continue
-		}
-		var declarationStart int
-		switch {
-		case layout.functionParam[index]:
-			declarationStart = parameterStart(tokens, index)
-		case layout.classMember[index]:
-			if !looksLikePropertyDeclaration(tokens, index) {
-				continue
-			}
-			declarationStart = classMemberStart(tokens, index)
-		default:
-			continue
-		}
-
-		closeIndex := matchingHookBlock(tokens, index)
-		if closeIndex < 0 {
-			continue
-		}
-
-		if version >= PHP84 {
-			validatePropertyHookBlock(
-				tokens,
-				layout,
-				declarationStart,
-				index,
-				closeIndex,
-				filename,
-				diagnostics,
-			)
-		}
-		replaceRange(source, tokenStart(tokens[index]), tokenEnd(tokens[closeIndex]), []byte(";"))
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			tokens[index],
-			tokens[closeIndex],
-			version,
-			PHP84,
-			"property hooks",
-		)
-		index = closeIndex
-	}
+	addFeatureDiagnostic(
+		diagnostics,
+		filename,
+		tokens[index],
+		tokens[closeIndex],
+		version,
+		PHP84,
+		"property hooks",
+	)
+	return closeIndex
 }
 
 func validatePropertyHookBlock(
 	tokens []*token.Token,
-	layout sourceLayout,
+	isInterface bool,
 	declarationStart, openIndex, closeIndex int,
 	filename string,
 	diagnostics *[]Diagnostic,
@@ -531,7 +750,6 @@ func validatePropertyHookBlock(
 		}
 	}
 
-	isInterface := layout.classKind[openIndex] == "interface"
 	sawAbstractHook := false
 	defer func() {
 		if hasAbstract && !sawAbstractHook {
@@ -545,7 +763,7 @@ func validatePropertyHookBlock(
 		}
 	}()
 
-	seen := make(map[string]bool)
+	seenGet, seenSet := false, false
 	for index := openIndex + 1; index < closeIndex; {
 		for index < closeIndex && tokens[index].ID == token.T_ATTRIBUTE {
 			attributeEnd := matchingAttributeEnd(tokens, index)
@@ -567,29 +785,43 @@ func validatePropertyHookBlock(
 		}
 
 		nameToken := tokens[index]
-		name := strings.ToLower(string(nameToken.Value))
-		if name != "get" && name != "set" {
+		isGet := equalFoldASCIIBytes(nameToken.Value, "get")
+		isSet := !isGet && equalFoldASCIIBytes(nameToken.Value, "set")
+		if !isGet && !isSet {
 			addSourceDiagnostic(
 				diagnostics,
 				filename,
 				nameToken,
 				nameToken,
-				fmt.Sprintf("unknown property hook %q; expected get or set", name),
+				fmt.Sprintf("unknown property hook %q; expected get or set", asciiLowerString(nameToken.Value)),
 			)
 			index = skipHook(tokens, index+1, closeIndex)
 			continue
 		}
 
-		if seen[name] {
-			addSourceDiagnostic(
-				diagnostics,
-				filename,
-				nameToken,
-				nameToken,
-				fmt.Sprintf("cannot redeclare property hook %q", name),
-			)
+		if isGet {
+			if seenGet {
+				addSourceDiagnostic(
+					diagnostics,
+					filename,
+					nameToken,
+					nameToken,
+					`cannot redeclare property hook "get"`,
+				)
+			}
+			seenGet = true
+		} else {
+			if seenSet {
+				addSourceDiagnostic(
+					diagnostics,
+					filename,
+					nameToken,
+					nameToken,
+					`cannot redeclare property hook "set"`,
+				)
+			}
+			seenSet = true
 		}
-		seen[name] = true
 		index++
 
 		if index < closeIndex && tokens[index].ID == token.ID('(') {
@@ -597,7 +829,7 @@ func validatePropertyHookBlock(
 			if parameterEnd < 0 || parameterEnd >= closeIndex {
 				return
 			}
-			if name == "get" {
+			if isGet {
 				addSourceDiagnostic(
 					diagnostics,
 					filename,
@@ -854,255 +1086,90 @@ func addSourceDiagnostic(
 	})
 }
 
-func preparePipes(
-	source []byte,
+func checkUnparenthesizedNewDereference(
 	tokens []*token.Token,
+	index int,
 	version Version,
 	filename string,
 	diagnostics *[]Diagnostic,
-) {
-	for index := 0; index+1 < len(tokens); index++ {
-		if tokens[index].ID == token.T_PIPE {
-			addFeatureDiagnostic(
-				diagnostics,
-				filename,
-				tokens[index],
-				tokens[index],
-				version,
-				PHP85,
-				"the pipe operator",
-			)
-			continue
-		}
-		if tokens[index].ID != token.ID('|') || tokens[index+1].ID != token.ID('>') {
-			continue
-		}
-		if tokenEnd(tokens[index]) != tokenStart(tokens[index+1]) {
-			continue
-		}
-
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			tokens[index],
-			tokens[index+1],
-			version,
-			PHP85,
-			"the pipe operator",
-		)
-		index++
+) int {
+	if isMethodNameUse(tokens, index) {
+		return -1
 	}
+
+	openIndex := -1
+	for cursor := index + 1; cursor < len(tokens); cursor++ {
+		switch tokens[cursor].ID {
+		case token.ID('('):
+			openIndex = cursor
+		case token.ID(';'), token.ID('{'), token.ID('}'):
+			openIndex = -1
+		}
+		if openIndex >= 0 || tokens[cursor].ID == token.ID(';') {
+			break
+		}
+	}
+	if openIndex < 0 {
+		return -1
+	}
+
+	closeIndex := matchingToken(tokens, openIndex, token.ID('('), token.ID(')'))
+	if closeIndex < 0 || closeIndex+1 >= len(tokens) {
+		return -1
+	}
+
+	next := tokens[closeIndex+1].ID
+	if next != token.T_OBJECT_OPERATOR &&
+		next != token.T_NULLSAFE_OBJECT_OPERATOR &&
+		next != token.T_PAAMAYIM_NEKUDOTAYIM &&
+		next != token.ID('[') {
+		return -1
+	}
+
+	addFeatureDiagnostic(
+		diagnostics,
+		filename,
+		tokens[index],
+		tokens[closeIndex],
+		version,
+		PHP84,
+		"unparenthesized new-expression dereferencing",
+	)
+	return closeIndex
 }
 
-func prepareUnparenthesizedNewDereference(
-	source []byte,
+func checkFinalPromotedProperty(
 	tokens []*token.Token,
+	index int,
 	version Version,
 	filename string,
 	diagnostics *[]Diagnostic,
 ) {
-	for index := 0; index+3 < len(tokens); index++ {
-		if tokens[index].ID != token.T_NEW || isMethodNameUse(tokens, index) {
-			continue
-		}
-
-		openIndex := -1
-		for cursor := index + 1; cursor < len(tokens); cursor++ {
-			switch tokens[cursor].ID {
-			case token.ID('('):
-				openIndex = cursor
-			case token.ID(';'), token.ID('{'), token.ID('}'):
-				openIndex = -1
-			}
-			if openIndex >= 0 || tokens[cursor].ID == token.ID(';') {
-				break
-			}
-		}
-		if openIndex < 0 {
-			continue
-		}
-
-		closeIndex := matchingToken(tokens, openIndex, token.ID('('), token.ID(')'))
-		if closeIndex < 0 || closeIndex+1 >= len(tokens) {
-			continue
-		}
-
-		next := tokens[closeIndex+1].ID
-		if next != token.T_OBJECT_OPERATOR &&
-			next != token.T_NULLSAFE_OBJECT_OPERATOR &&
-			next != token.T_PAAMAYIM_NEKUDOTAYIM &&
-			next != token.ID('[') {
-			continue
-		}
-
-		replaceRange(source, tokenStart(tokens[index]), tokenEnd(tokens[closeIndex]), []byte("$x"))
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			tokens[index],
-			tokens[closeIndex],
-			version,
-			PHP84,
-			"unparenthesized new-expression dereferencing",
-		)
-		index = closeIndex
-	}
-}
-
-func prepareVoidCasts(
-	source []byte,
-	tokens []*token.Token,
-	version Version,
-	filename string,
-	diagnostics *[]Diagnostic,
-) {
-	for index := 0; index < len(tokens); index++ {
-		if tokens[index].ID == token.T_VOID_CAST {
-			addFeatureDiagnostic(
-				diagnostics,
-				filename,
-				tokens[index],
-				tokens[index],
-				version,
-				PHP85,
-				"void casts",
-			)
-			continue
-		}
-		if index+3 >= len(tokens) ||
-			tokens[index].ID != token.ID('(') ||
-			!tokenIsWord(tokens[index+1], "void") ||
-			tokens[index+2].ID != token.ID(')') ||
-			!canStartExpression(tokens[index+3]) {
-			continue
-		}
-
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			tokens[index],
-			tokens[index+2],
-			version,
-			PHP85,
-			"void casts",
-		)
-		index += 2
-	}
-}
-
-func prepareCloneWith(
-	source []byte,
-	tokens []*token.Token,
-	version Version,
-	filename string,
-	diagnostics *[]Diagnostic,
-) {
-	for index := 0; index+3 < len(tokens); index++ {
-		if tokens[index].ID != token.T_CLONE || tokens[index+1].ID != token.ID('(') {
-			continue
-		}
-
-		if isMethodNameUse(tokens, index) {
-			continue
-		}
-
-		closeIndex := matchingToken(tokens, index+1, token.ID('('), token.ID(')'))
-		if closeIndex < 0 || !hasTopLevelComma(tokens, index+2, closeIndex) {
-			continue
-		}
-
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			tokens[index],
-			tokens[closeIndex],
-			version,
-			PHP85,
-			"clone-with",
-		)
-		index = closeIndex
-	}
-}
-
-func prepareConstantAttributes(
-	source []byte,
-	tokens []*token.Token,
-	layout sourceLayout,
-	version Version,
-	filename string,
-	diagnostics *[]Diagnostic,
-) {
-	// Before PHP 8, "#[" starts a line comment rather than an attribute.
-	if version < PHP80 {
+	end := findBefore2(tokens, index+1, token.T_VARIABLE, token.ID(','), token.ID(')'))
+	if end < 0 || tokens[end].ID != token.T_VARIABLE {
 		return
 	}
 
-	for index := 0; index < len(tokens); index++ {
-		if tokens[index].ID != token.T_ATTRIBUTE {
-			continue
+	hasVisibility := false
+	for cursor := index + 1; cursor < end; cursor++ {
+		if isVisibility(tokens[cursor].ID) {
+			hasVisibility = true
+			break
 		}
-
-		closeIndex := matchingAttributeEnd(tokens, index)
-		if closeIndex < 0 || closeIndex+1 >= len(tokens) ||
-			tokens[closeIndex+1].ID != token.T_CONST ||
-			layout.classMember[closeIndex+1] {
-			continue
-		}
-
-		blankRange(source, tokenStart(tokens[index]), tokenEnd(tokens[closeIndex]))
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			tokens[index],
-			tokens[closeIndex],
-			version,
-			PHP85,
-			"attributes on constants",
-		)
-		index = closeIndex
 	}
-}
-
-func prepareFinalPromotedProperties(
-	source []byte,
-	tokens []*token.Token,
-	layout sourceLayout,
-	version Version,
-	filename string,
-	diagnostics *[]Diagnostic,
-) {
-	for index, current := range tokens {
-		if current.ID != token.T_FINAL || !layout.functionParam[index] {
-			continue
-		}
-
-		end := findBefore(tokens, index+1, token.T_VARIABLE, token.ID(','), token.ID(')'))
-		if end < 0 || tokens[end].ID != token.T_VARIABLE {
-			continue
-		}
-
-		hasVisibility := false
-		for cursor := index + 1; cursor < end; cursor++ {
-			if isVisibility(tokens[cursor].ID) {
-				hasVisibility = true
-				break
-			}
-		}
-		if !hasVisibility {
-			continue
-		}
-
-		blankToken(source, current)
-		addFeatureDiagnostic(
-			diagnostics,
-			filename,
-			current,
-			current,
-			version,
-			PHP85,
-			"final promoted properties",
-		)
+	if !hasVisibility {
+		return
 	}
+
+	addFeatureDiagnostic(
+		diagnostics,
+		filename,
+		tokens[index],
+		tokens[index],
+		version,
+		PHP85,
+		"final promoted properties",
+	)
 }
 
 func addFeatureDiagnostic(
@@ -1127,14 +1194,26 @@ func addFeatureDiagnostic(
 	})
 }
 
-func findBefore(tokens []*token.Token, start int, wanted token.ID, stops ...token.ID) int {
+func findBefore2(tokens []*token.Token, start int, wanted, stop1, stop2 token.ID) int {
 	for index := start; index < len(tokens); index++ {
-		for _, stop := range stops {
-			if tokens[index].ID == stop {
-				return -1
-			}
+		id := tokens[index].ID
+		if id == stop1 || id == stop2 {
+			return -1
 		}
-		if tokens[index].ID == wanted {
+		if id == wanted {
+			return index
+		}
+	}
+	return -1
+}
+
+func findBefore3(tokens []*token.Token, start int, wanted, stop1, stop2, stop3 token.ID) int {
+	for index := start; index < len(tokens); index++ {
+		id := tokens[index].ID
+		if id == stop1 || id == stop2 || id == stop3 {
+			return -1
+		}
+		if id == wanted {
 			return index
 		}
 	}
@@ -1220,12 +1299,6 @@ func hasTopLevelComma(tokens []*token.Token, start, end int) bool {
 	return false
 }
 
-func blankToken(source []byte, current *token.Token) {}
-
-func blankRange(source []byte, start, end int) {}
-
-func replaceRange(source []byte, start, end int, replacement []byte) {}
-
 func tokenStart(current *token.Token) int {
 	if current == nil || current.Position == nil {
 		return 0
@@ -1241,7 +1314,36 @@ func tokenEnd(current *token.Token) int {
 }
 
 func tokenIsWord(current *token.Token, word string) bool {
-	return current != nil && strings.EqualFold(string(current.Value), word)
+	return current != nil && equalFoldASCIIBytes(current.Value, word)
+}
+
+// equalFoldASCIIBytes reports whether b matches lowercased ASCII word
+// case-insensitively without allocating.
+func equalFoldASCIIBytes(b []byte, lower string) bool {
+	if len(b) != len(lower) {
+		return false
+	}
+	for i := 0; i < len(b); i++ {
+		c := b[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != lower[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func asciiLowerString(b []byte) string {
+	buf := make([]byte, len(b))
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		buf[i] = c
+	}
+	return string(buf)
 }
 
 func isIdentifierToken(current *token.Token) bool {

@@ -1,6 +1,12 @@
 package php
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/shyim/go-phplint/internal/token"
+	"github.com/shyim/go-phplint/internal/version"
+)
 
 func TestGeneratedParserSettings(t *testing.T) {
 	if yyInitialStackSize < 128 {
@@ -16,6 +22,37 @@ func TestKeywordBucketsMatchTextLength(t *testing.T) {
 		for _, word := range words {
 			if len(word.text) != length {
 				t.Fatalf("keyword %q is in the length %d bucket", word.text, length)
+			}
+		}
+	}
+}
+
+func TestIdentifierTokenMatchesKeywordTable(t *testing.T) {
+	versions := []*version.Version{
+		{Major: 7, Minor: 2},
+		{Major: 7, Minor: 4},
+		{Major: 8, Minor: 0},
+		{Major: 8, Minor: 6},
+	}
+	for _, v := range versions {
+		for _, words := range keywordsByLen {
+			for _, kw := range words {
+				want := kw.id
+				if kw.gated && !v.AtLeast(kw.major, kw.minor) {
+					want = token.T_STRING
+				}
+				for _, spelling := range []string{kw.text, strings.ToUpper(kw.text)} {
+					lex := &Lexer{
+						data:       []byte(spelling),
+						phpVersion: v,
+						ts:         0,
+						te:         len(spelling),
+						pe:         len(spelling),
+					}
+					if got := lex.identifierToken(); got != want {
+						t.Fatalf("PHP %d.%d %q: got %v, want %v", v.Major, v.Minor, spelling, got, want)
+					}
+				}
 			}
 		}
 	}

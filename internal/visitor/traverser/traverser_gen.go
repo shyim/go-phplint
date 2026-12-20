@@ -35,11 +35,13 @@ package traverser
 import "github.com/shyim/go-phplint/internal/ast"
 {{range $typ := .Types}}
 func (t *Traverser) {{$typ.FuncName}}(n *ast.{{$typ.Name}}) {
-    if !t.checkEntrance(n) {
+    if t.enter != nil && !t.enter.EnterNode(n) {
         return
     }
 
-    n.Accept(t.v)
+    if t.v != nil {
+        t.v.{{$typ.FuncName}}(n)
+    }
 {{range $name, $isArray := $typ.Traversable}}
 {{- if $isArray}}
     for _, nn := range n.{{$name}} {
@@ -49,7 +51,9 @@ func (t *Traverser) {{$typ.FuncName}}(n *ast.{{$typ.Name}}) {
     t.Traverse(n.{{$name}})
 {{end}}
 {{- end}}
-    t.leave(n)
+    if t.leave != nil {
+        t.leave.LeaveNode(n)
+    }
 }
 {{end}}`),
 )

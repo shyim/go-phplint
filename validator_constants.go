@@ -1,9 +1,6 @@
 package phplint
 
 import (
-	"reflect"
-	"strings"
-
 	"github.com/shyim/go-phplint/internal/ast"
 )
 
@@ -42,7 +39,8 @@ func isConstantExpression(node ast.Vertex, version Version, context constantCont
 	case *ast.ExprFunctionCall:
 		return constantCallableName(current.Function) && constantCallableArgs(current.EllipsisTkn != nil, current.Args, version, context)
 	case *ast.ExprStaticCall:
-		return !strings.EqualFold(nodeName(current.Class), "static") && constantCallableName(current.Class) && constantCallableName(current.Call) &&
+		return !equalFoldASCIIBytes(nodeNameBytes(current.Class), "static") &&
+			constantCallableName(current.Class) && constantCallableName(current.Call) &&
 			constantCallableArgs(current.EllipsisTkn != nil, current.Args, version, context)
 	case *ast.ExprExit:
 		return constantCallableArgs(current.EllipsisTkn != nil, current.Args, version, context)
@@ -52,6 +50,8 @@ func isConstantExpression(node ast.Vertex, version Version, context constantCont
 		if version < PHP81 || !newAllowedInConstantContext(context) {
 			return false
 		}
+		return isConstantExpression(current.Class, version, context) &&
+			constantExpressionsAllowed(current.Args, version, context)
 	case *ast.Argument:
 		// Argument unpacking is not supported in constant expressions.
 		if current.VariadicTkn != nil {
@@ -65,38 +65,125 @@ func isConstantExpression(node ast.Vertex, version Version, context constantCont
 		if _, ok := current.Var.(*ast.ExprClassConstFetch); !ok {
 			return false
 		}
+		return isConstantExpression(current.Var, version, context) &&
+			isConstantExpression(current.Prop, version, context)
 	case *ast.ExprNullsafePropertyFetch:
 		return false
-	}
 
-	kind := node.GetType()
-	switch {
-	case kind == ast.TypeScalarEncapsed,
-		kind == ast.TypeScalarHeredoc,
-		kind == ast.TypeExprArray,
-		kind == ast.TypeExprArrayDimFetch,
-		kind == ast.TypeExprArrayItem,
-		kind == ast.TypeExprBitwiseNot,
-		kind == ast.TypeExprBooleanNot,
-		kind == ast.TypeExprBrackets,
-		kind == ast.TypeExprClassConstFetch,
-		kind == ast.TypeExprConstFetch,
-		kind == ast.TypeExprTernary,
-		kind == ast.TypeExprUnaryMinus,
-		kind == ast.TypeExprUnaryPlus,
-		kind == ast.TypeExprNew,
-		kind == ast.TypeExprPropertyFetch:
-		return constantChildrenAllowed(node, version, context)
+	case *ast.ScalarEncapsed:
+		return constantExpressionsAllowed(current.Parts, version, context)
+	case *ast.ScalarHeredoc:
+		return constantExpressionsAllowed(current.Parts, version, context)
+	case *ast.ExprArray:
+		return constantExpressionsAllowed(current.Items, version, context)
+	case *ast.ExprArrayDimFetch:
+		return isConstantExpression(current.Var, version, context) &&
+			isConstantExpression(current.Dim, version, context)
+	case *ast.ExprArrayItem:
+		return isConstantExpression(current.Key, version, context) &&
+			isConstantExpression(current.Val, version, context)
+	case *ast.ExprBitwiseNot:
+		return isConstantExpression(current.Expr, version, context)
+	case *ast.ExprBooleanNot:
+		return isConstantExpression(current.Expr, version, context)
+	case *ast.ExprBrackets:
+		return isConstantExpression(current.Expr, version, context)
+	case *ast.ExprClassConstFetch:
+		return isConstantExpression(current.Class, version, context) &&
+			isConstantExpression(current.Const, version, context)
+	case *ast.ExprConstFetch:
+		return isConstantExpression(current.Const, version, context)
+	case *ast.ExprTernary:
+		return isConstantExpression(current.Cond, version, context) &&
+			isConstantExpression(current.IfTrue, version, context) &&
+			isConstantExpression(current.IfFalse, version, context)
+	case *ast.ExprUnaryMinus:
+		return isConstantExpression(current.Expr, version, context)
+	case *ast.ExprUnaryPlus:
+		return isConstantExpression(current.Expr, version, context)
 
-	case kind >= ast.TypeExprBinaryBitwiseAnd && kind <= ast.TypeExprBinarySpaceship:
-		return constantChildrenAllowed(node, version, context)
+	case *ast.ExprBinaryBitwiseAnd:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryBitwiseOr:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryBitwiseXor:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryBooleanAnd:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryBooleanOr:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryCoalesce:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryConcat:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryDiv:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryEqual:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryGreater:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryGreaterOrEqual:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryIdentical:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryLogicalAnd:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryLogicalOr:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryLogicalXor:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryMinus:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryMod:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryMul:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryNotEqual:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryNotIdentical:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryPlus:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryPow:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryShiftLeft:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinaryShiftRight:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinarySmaller:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinarySmallerOrEqual:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
+	case *ast.ExprBinarySpaceship:
+		return isConstantExpression(current.Left, version, context) && isConstantExpression(current.Right, version, context)
 
-	case kind >= ast.TypeExprCastArray && kind <= ast.TypeExprCastUnset:
-		return version >= PHP85 && constantChildrenAllowed(node, version, context)
+	case *ast.ExprCastArray:
+		return version >= PHP85 && isConstantExpression(current.Expr, version, context)
+	case *ast.ExprCastBool:
+		return version >= PHP85 && isConstantExpression(current.Expr, version, context)
+	case *ast.ExprCastDouble:
+		return version >= PHP85 && isConstantExpression(current.Expr, version, context)
+	case *ast.ExprCastInt:
+		return version >= PHP85 && isConstantExpression(current.Expr, version, context)
+	case *ast.ExprCastObject:
+		return version >= PHP85 && isConstantExpression(current.Expr, version, context)
+	case *ast.ExprCastString:
+		return version >= PHP85 && isConstantExpression(current.Expr, version, context)
+	case *ast.ExprCastUnset:
+		return version >= PHP85 && isConstantExpression(current.Expr, version, context)
 
 	default:
 		return false
 	}
+}
+
+func constantExpressionsAllowed(nodes []ast.Vertex, version Version, context constantContext) bool {
+	for _, node := range nodes {
+		if !isConstantExpression(node, version, context) {
+			return false
+		}
+	}
+	return true
 }
 
 func newAllowedInConstantContext(context constantContext) bool {
@@ -106,46 +193,6 @@ func newAllowedInConstantContext(context constantContext) bool {
 	default:
 		return false
 	}
-}
-
-func constantChildrenAllowed(node ast.Vertex, version Version, context constantContext) bool {
-	value := reflect.ValueOf(node)
-	if value.Kind() == reflect.Pointer {
-		if value.IsNil() {
-			return true
-		}
-		value = value.Elem()
-	}
-
-	vertexType := reflect.TypeOf((*ast.Vertex)(nil)).Elem()
-	for index := 0; index < value.NumField(); index++ {
-		field := value.Field(index)
-		fieldType := value.Type().Field(index).Type
-
-		if fieldType.Implements(vertexType) {
-			if field.IsNil() {
-				continue
-			}
-			child, ok := field.Interface().(ast.Vertex)
-			if ok && !isConstantExpression(child, version, context) {
-				return false
-			}
-			continue
-		}
-
-		if field.Kind() != reflect.Slice ||
-			!fieldType.Elem().Implements(vertexType) {
-			continue
-		}
-		for itemIndex := 0; itemIndex < field.Len(); itemIndex++ {
-			child, ok := field.Index(itemIndex).Interface().(ast.Vertex)
-			if ok && !isConstantExpression(child, version, context) {
-				return false
-			}
-		}
-	}
-
-	return true
 }
 
 // PHP accepts ordinary names and literal string targets, including concatenated

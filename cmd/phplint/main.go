@@ -7,8 +7,9 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"strings"
+	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/shyim/go-phplint"
 )
@@ -19,6 +20,15 @@ type fileResult struct {
 	path        string
 	diagnostics []phplint.Diagnostic
 	err         error
+}
+
+const maxRetainedReadBuf = 256 * 1024
+
+var readBufPool = sync.Pool{
+	New: func() any {
+		buf := make([]byte, 0, 8192)
+		return &buf
+	},
 }
 
 func main() {
@@ -71,6 +81,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	errorCount := 0
 	failedFiles := 0
 	operationalFailure := false
+	versionStr := phpVersion.String()
+	var outBuf []byte
 
 	for _, result := range results {
 		if result.err != nil {
@@ -84,22 +96,30 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 		failedFiles++
 		errorCount += len(result.diagnostics)
+		if outBuf == nil {
+			outBuf = make([]byte, 0, 512)
+		}
 		for _, diagnostic := range result.diagnostics {
-			_, _ = fmt.Fprintf(
-				stdout,
-				"%s:%d:%d: PHP %s: %s\n",
-				diagnostic.Filename,
-				diagnostic.Start.Line,
-				diagnostic.Start.Column,
-				phpVersion,
-				diagnostic.Message,
-			)
-			printSourceLine(stdout, diagnostic)
+			outBuf = append(outBuf, diagnostic.Filename...)
+			outBuf = append(outBuf, ':')
+			outBuf = strconv.AppendInt(outBuf, int64(diagnostic.Start.Line), 10)
+			outBuf = append(outBuf, ':')
+			outBuf = strconv.AppendInt(outBuf, int64(diagnostic.Start.Column), 10)
+			outBuf = append(outBuf, ": PHP "...)
+			outBuf = append(outBuf, versionStr...)
+			outBuf = append(outBuf, ": "...)
+			outBuf = append(outBuf, diagnostic.Message...)
+			outBuf = append(outBuf, '\n')
+			outBuf = appendSourceLine(outBuf, diagnostic)
 		}
 	}
 
 	if errorCount > 0 {
-		_, _ = fmt.Fprintf(stdout, "%d error(s) in %d file(s)\n", errorCount, failedFiles)
+		outBuf = strconv.AppendInt(outBuf, int64(errorCount), 10)
+		outBuf = append(outBuf, " error(s) in "...)
+		outBuf = strconv.AppendInt(outBuf, int64(failedFiles), 10)
+		outBuf = append(outBuf, " file(s)\n"...)
+		_, _ = stdout.Write(outBuf)
 	}
 	if operationalFailure {
 		return 2
@@ -110,16 +130,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func printSourceLine(stdout io.Writer, diagnostic phplint.Diagnostic) {
+func appendSourceLine(dst []byte, diagnostic phplint.Diagnostic) []byte {
 	line := diagnostic.SourceLine
 	if line == "" {
-		return
+		return dst
 	}
 
 	start := diagnostic.Start.Column
 	if start < 1 || start > len(line)+1 {
-		_, _ = fmt.Fprintf(stdout, "    %s\n", line)
-		return
+		dst = append(dst, "    "...)
+		dst = append(dst, line...)
+		return append(dst, '\n')
 	}
 
 	width := 1
@@ -131,63 +152,81 @@ func printSourceLine(stdout io.Writer, diagnostic phplint.Diagnostic) {
 		width = remaining
 	}
 
+	dst = append(dst, "    "...)
+	dst = append(dst, line...)
+	dst = append(dst, '\n')
+	dst = append(dst, "    "...)
 	// Reproduce tabs in the padding so the caret stays aligned.
-	padding := []byte(strings.Repeat(" ", start-1))
 	for index := range start - 1 {
 		if line[index] == '\t' {
-			padding[index] = '\t'
+			dst = append(dst, '\t')
+		} else {
+			dst = append(dst, ' ')
 		}
 	}
-
-	_, _ = fmt.Fprintf(stdout, "    %s\n", line)
-	_, _ = fmt.Fprintf(stdout, "    %s%s\n", padding, strings.Repeat("^", width))
+	for range width {
+		dst = append(dst, '^')
+	}
+	return append(dst, '\n')
 }
 
 func lintFiles(paths []string, version phplint.Version) []fileResult {
 	results := make([]fileResult, len(paths))
+	if len(paths) == 0 {
+		return results
+	}
+	if len(paths) == 1 {
+		bufPtr := readBufPool.Get().(*[]byte)
+		results[0] = lintFileWithBuf(paths[0], version, bufPtr)
+		putReadBuf(bufPtr)
+		return results
+	}
+
 	jobs := runtime.GOMAXPROCS(0)
 	if jobs > len(paths) {
 		jobs = len(paths)
 	}
 
-	work := make(chan int)
+	var next atomic.Int64
+	runWorker := func() {
+		bufPtr := readBufPool.Get().(*[]byte)
+		for {
+			index := int(next.Add(1) - 1)
+			if index >= len(paths) {
+				break
+			}
+			results[index] = lintFileWithBuf(paths[index], version, bufPtr)
+		}
+		putReadBuf(bufPtr)
+	}
+
 	var workers sync.WaitGroup
-	workers.Add(jobs)
-	for range jobs {
+	workers.Add(jobs - 1)
+	for range jobs - 1 {
 		go func() {
 			defer workers.Done()
-			for index := range work {
-				results[index] = lintFile(paths[index], version)
-			}
+			runWorker()
 		}()
 	}
 
-	for index := range paths {
-		work <- index
-	}
-	close(work)
+	runWorker()
 	workers.Wait()
 	return results
 }
 
-func lintFile(path string, version phplint.Version) fileResult {
+func putReadBuf(bufPtr *[]byte) {
+	if cap(*bufPtr) > maxRetainedReadBuf {
+		*bufPtr = make([]byte, 0, 8192)
+	} else {
+		*bufPtr = (*bufPtr)[:0]
+	}
+	readBufPool.Put(bufPtr)
+}
+
+func lintFileWithBuf(path string, version phplint.Version, bufPtr *[]byte) fileResult {
 	result := fileResult{path: path}
 
-	info, err := os.Stat(path)
-	if err != nil {
-		result.err = err
-		return result
-	}
-	if info.IsDir() {
-		result.err = errors.New("directories are not supported")
-		return result
-	}
-	if !info.Mode().IsRegular() {
-		result.err = errors.New("not a regular file")
-		return result
-	}
-
-	source, err := os.ReadFile(path)
+	source, err := readRegularFile(path, bufPtr)
 	if err != nil {
 		result.err = err
 		return result

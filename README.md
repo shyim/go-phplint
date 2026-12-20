@@ -139,7 +139,8 @@ ragel -Z -G2 -o internal/php/scanner.go internal/php/scanner.rl
 ```
 
 `goyacc` is `golang.org/x/tools/cmd/goyacc`. After it runs, set
-`yyInitialStackSize` to 128 and `yyErrorVerbose` to true in
+`yyInitialStackSize` to 128, set `yyErrorVerbose` to true, and replace the
+linear `yyExca` state scan with `xi := int(yyExcaIndex[yystate])` in
 `internal/php/php.go`. Ragel must be invoked with `-Z` so the host language
 is Go. Keywords are classified in Go after an identifier match, not as
 case-folded literals in `scanner.rl`.

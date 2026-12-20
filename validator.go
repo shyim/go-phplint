@@ -5,48 +5,186 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/shyim/go-phplint/internal/ast"
 	"github.com/shyim/go-phplint/internal/token"
-	"github.com/shyim/go-phplint/internal/visitor"
-	"github.com/shyim/go-phplint/internal/visitor/nsresolver"
 	"github.com/shyim/go-phplint/internal/visitor/traverser"
 )
 
-type compileValidator struct {
-	visitor.Null
+type modifierFlags uint16
 
-	filename    string
-	source      []byte
-	version     Version
-	resolver    *nsresolver.NamespaceResolver
-	classes     map[string]*linkedClass
-	stack       []ast.Vertex
-	diagnostics []Diagnostic
+const (
+	modPublic modifierFlags = 1 << iota
+	modProtected
+	modPrivate
+	modPublicSet
+	modProtectedSet
+	modPrivateSet
+	modStatic
+	modAbstract
+	modFinal
+	modReadonly
+	modVar
+)
+
+const (
+	modPlainVisMask = modPublic | modProtected | modPrivate
+	modSetVisMask   = modPublicSet | modProtectedSet | modPrivateSet
+)
+
+type classAlias struct {
+	alias  []byte
+	prefix []byte
+	target []byte
+}
+
+type compileValidator struct {
+	filename         string
+	source           []byte
+	version          Version
+	currentNamespace []byte
+	aliasBuf         [16]classAlias
+	aliases          []classAlias
+	classBuf         [8]linkedClass
+	classList        []linkedClass
+	memberBuf        [32]classMember
+	memberList       []classMember
+	classIndex       map[string]int
+	classIndexed     int
+	stackBuf         [32]ast.Vertex
+	stack            []ast.Vertex
+	diagnostics      []Diagnostic
+}
+
+type validatorRunner struct {
+	validator compileValidator
+	traverser *traverser.Traverser
+}
+
+var validatorRunnerPool = sync.Pool{
+	New: func() any {
+		r := &validatorRunner{}
+		r.traverser = traverser.NewNodeTraverser(&r.validator, &r.validator)
+		return r
+	},
+}
+
+func (v *compileValidator) run(tr *traverser.Traverser, root ast.Vertex, source []byte, filename string, version Version) []Diagnostic {
+	v.filename = filename
+	v.source = source
+	v.version = version
+	v.currentNamespace = nil
+	if v.aliases == nil {
+		v.aliases = v.aliasBuf[:0]
+	} else {
+		v.aliases = v.aliases[:0]
+	}
+	if v.classList == nil {
+		v.classList = v.classBuf[:0]
+	} else {
+		v.classList = v.classList[:0]
+	}
+	if v.memberList == nil {
+		v.memberList = v.memberBuf[:0]
+	} else {
+		v.memberList = v.memberList[:0]
+	}
+	v.classIndexed = 0
+	if v.stack == nil {
+		v.stack = v.stackBuf[:0]
+	} else {
+		v.stack = v.stack[:0]
+	}
+	v.diagnostics = nil
+
+	tr.Traverse(root)
+	diags := v.diagnostics
+	v.clearRefs()
+	return diags
+}
+
+func (v *compileValidator) clearRefs() {
+	v.filename = ""
+	v.source = nil
+	v.currentNamespace = nil
+	if len(v.aliases) > 0 {
+		clear(v.aliases)
+		v.aliases = v.aliases[:0]
+	}
+	if cap(v.aliases) > 64 {
+		v.aliases = v.aliasBuf[:0]
+	}
+	if len(v.classList) > 0 {
+		clear(v.classList)
+		v.classList = v.classList[:0]
+	}
+	if cap(v.classList) > 256 {
+		v.classList = v.classBuf[:0]
+	}
+	if len(v.memberList) > 0 {
+		clear(v.memberList)
+		v.memberList = v.memberList[:0]
+	}
+	if cap(v.memberList) > 1024 {
+		v.memberList = v.memberBuf[:0]
+	}
+	if len(v.classIndex) > 0 {
+		clear(v.classIndex)
+	}
+	v.classIndexed = 0
+	if len(v.stack) > 0 {
+		clear(v.stack)
+		v.stack = v.stack[:0]
+	}
+	v.diagnostics = nil
 }
 
 func validate(root ast.Vertex, source []byte, filename string, version Version) []Diagnostic {
-	validator := &compileValidator{
-		filename: filename,
-		source:   source,
-		version:  version,
-		resolver: nsresolver.NewNamespaceResolver(),
-	}
-	traverser.NewTraverser(validator).Traverse(root)
-	return validator.diagnostics
+	runner := validatorRunnerPool.Get().(*validatorRunner)
+	diags := runner.validator.run(runner.traverser, root, source, filename, version)
+	validatorRunnerPool.Put(runner)
+	return diags
 }
 
 func (v *compileValidator) EnterNode(node ast.Vertex) bool {
 	switch current := node.(type) {
+	// Leaf / childless-for-validation nodes: skip pushing onto stack and LeaveNode.
+	case *ast.Identifier,
+		*ast.Name,
+		*ast.NameFullyQualified,
+		*ast.NameRelative,
+		*ast.NamePart,
+		*ast.ScalarString,
+		*ast.ScalarDnumber,
+		*ast.ScalarMagicConstant,
+		*ast.ScalarEncapsedStringPart,
+		*ast.StmtNop,
+		*ast.StmtInlineHtml,
+		*ast.ExprConstFetch,
+		*ast.Nullable,
+		*ast.Union,
+		*ast.Intersection:
+		return false
+	case *ast.ExprVariable:
+		if _, simple := current.Name.(*ast.Identifier); simple {
+			return false
+		}
+	case *ast.ScalarLnumber:
+		v.validateNumberLiteral(current)
+		return false
+
 	case *ast.Root:
 		v.validateRoot(current)
 	case *ast.StmtNamespace:
-		v.resolver.StmtNamespace(current)
+		v.enterNamespace(current)
 		v.validateDeclarationList(current.Stmts)
 	case *ast.StmtUseList:
-		v.resolver.StmtUse(current)
+		v.addUseList(current)
+		return false
 	case *ast.StmtGroupUseList:
-		v.resolver.StmtGroupUse(current)
+		v.addGroupUseList(current)
+		return false
 	case *ast.StmtClass:
 		v.validateClass(current)
 		if current.Name == nil {
@@ -55,10 +193,10 @@ func (v *compileValidator) EnterNode(node ast.Vertex) bool {
 		}
 	case *ast.StmtInterface:
 		v.validateClassStatements("interface", false, current.Stmts)
-		v.bindClass(current, current.Name, "interface", nil, current.Stmts, nil, len(current.Extends) > 0)
+		v.bindClass(current, current.Name, "interface", nil, current.Stmts, 0, len(current.Extends) > 0)
 	case *ast.StmtTrait:
 		v.validateClassStatements("trait", false, current.Stmts)
-		v.bindClass(current, current.Name, "trait", nil, current.Stmts, nil, false)
+		v.bindClass(current, current.Name, "trait", nil, current.Stmts, 0, false)
 	case *ast.StmtEnum:
 		v.requireVersion(current, PHP81, "enums")
 		v.validateClassStatements("enum", false, current.Stmts)
@@ -137,12 +275,6 @@ func (v *compileValidator) EnterNode(node ast.Vertex) bool {
 		v.validatePropertyList(current)
 	case *ast.Parameter:
 		v.validateParameter(current)
-	case *ast.Nullable:
-		v.validateNullable(current)
-	case *ast.Union:
-		v.validateUnion(current)
-	case *ast.Intersection:
-		v.validateIntersection(current)
 	case *ast.StmtBreak:
 		v.validateLoopControl(current, "break", current.Expr)
 	case *ast.StmtContinue:
@@ -188,8 +320,6 @@ func (v *compileValidator) EnterNode(node ast.Vertex) bool {
 	case *ast.Attribute:
 		v.validateOverrideTarget(current)
 		v.validateCallArguments(current, current.Args, current.EllipsisTkn, callAttribute)
-	case *ast.ScalarLnumber:
-		v.validateNumberLiteral(current)
 	case *ast.StmtClassConstList:
 		v.validateClassConstants(current)
 	case *ast.StmtTraitUseAlias:
@@ -207,11 +337,266 @@ func (v *compileValidator) EnterNode(node ast.Vertex) bool {
 }
 
 func (v *compileValidator) LeaveNode(node ast.Vertex) {
-	if ns, ok := node.(*ast.StmtNamespace); ok {
-		v.resolver.LeaveNode(ns)
+	if ns, ok := node.(*ast.StmtNamespace); ok && ns.Stmts != nil {
+		v.currentNamespace = nil
+		if len(v.aliases) > 0 {
+			clear(v.aliases)
+			v.aliases = v.aliases[:0]
+		}
 	}
 	if len(v.stack) > 0 {
 		v.stack = v.stack[:len(v.stack)-1]
+	}
+}
+
+func (v *compileValidator) enterNamespace(n *ast.StmtNamespace) {
+	if n.Name == nil {
+		v.currentNamespace = nil
+	} else {
+		v.currentNamespace = nameNodeRawBytes(n.Name)
+	}
+	if len(v.aliases) > 0 {
+		clear(v.aliases)
+		v.aliases = v.aliases[:0]
+	}
+}
+
+func (v *compileValidator) addUseList(n *ast.StmtUseList) {
+	if n.Type != nil {
+		// function / const imports do not affect class or attribute resolution.
+		return
+	}
+	for _, item := range n.Uses {
+		use, ok := item.(*ast.StmtUse)
+		if !ok || use.Type != nil {
+			continue
+		}
+		v.addClassAlias(nil, use)
+	}
+}
+
+func (v *compileValidator) addGroupUseList(n *ast.StmtGroupUseList) {
+	if n.Type != nil {
+		return
+	}
+	prefix := nameNodeRawBytes(n.Prefix)
+	for _, item := range n.Uses {
+		use, ok := item.(*ast.StmtUse)
+		if !ok || use.Type != nil {
+			continue
+		}
+		v.addClassAlias(prefix, use)
+	}
+}
+
+func (v *compileValidator) addClassAlias(prefix []byte, use *ast.StmtUse) {
+	raw := nameNodeRawBytes(use.Use)
+	if len(raw) == 0 {
+		return
+	}
+	var aliasBytes []byte
+	if use.Alias != nil {
+		aliasBytes = nodeNameBytes(use.Alias)
+	} else if idx := bytes.LastIndexByte(raw, '\\'); idx >= 0 {
+		aliasBytes = raw[idx+1:]
+	} else {
+		aliasBytes = raw
+	}
+	if len(aliasBytes) == 0 {
+		return
+	}
+	v.aliases = append(v.aliases, classAlias{
+		alias:  aliasBytes,
+		prefix: prefix,
+		target: raw,
+	})
+}
+
+func (v *compileValidator) lookupClassAlias(name []byte) (prefix, target []byte, ok bool) {
+	if len(v.aliases) == 0 || len(name) == 0 {
+		return nil, nil, false
+	}
+	for i := len(v.aliases) - 1; i >= 0; i-- {
+		if equalFoldASCIISlices(v.aliases[i].alias, name) {
+			return v.aliases[i].prefix, v.aliases[i].target, true
+		}
+	}
+	return nil, nil, false
+}
+
+func appendLowerASCII(dst, src []byte) []byte {
+	for _, c := range src {
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		dst = append(dst, c)
+	}
+	return dst
+}
+
+func appendLowerQualified(dst, p1, p2, p3 []byte) []byte {
+	wrote := false
+	if len(p1) > 0 {
+		dst = appendLowerASCII(dst, p1)
+		wrote = true
+	}
+	if len(p2) > 0 {
+		if wrote {
+			dst = append(dst, '\\')
+		}
+		dst = appendLowerASCII(dst, p2)
+		wrote = true
+	}
+	if len(p3) > 0 {
+		if wrote {
+			dst = append(dst, '\\')
+		}
+		dst = appendLowerASCII(dst, p3)
+	}
+	return dst
+}
+
+func equalLowerQualified(ns, name, lowerTarget []byte) bool {
+	if len(ns) == 0 {
+		if len(name) != len(lowerTarget) {
+			return false
+		}
+		for i, c := range name {
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			if c != lowerTarget[i] {
+				return false
+			}
+		}
+		return true
+	}
+	if len(ns)+1+len(name) != len(lowerTarget) || lowerTarget[len(ns)] != '\\' {
+		return false
+	}
+	for i, c := range ns {
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != lowerTarget[i] {
+			return false
+		}
+	}
+	off := len(ns) + 1
+	for i, c := range name {
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != lowerTarget[off+i] {
+			return false
+		}
+	}
+	return true
+}
+
+func (v *compileValidator) resolveClassNameLower(dst []byte, nameNode ast.Vertex) []byte {
+	switch n := nameNode.(type) {
+	case *ast.NameFullyQualified:
+		return appendLowerASCII(dst, nameNodeRawBytes(n))
+	case *ast.NameRelative:
+		return appendLowerQualified(dst, v.currentNamespace, nameNodeRawBytes(n), nil)
+	case *ast.Name:
+		raw := nameNodeRawBytes(n)
+		slash := bytes.IndexByte(raw, '\\')
+		if slash < 0 {
+			if builtin, ok := builtinClassName(raw); ok {
+				return append(dst, builtin...)
+			}
+			if prefix, target, ok := v.lookupClassAlias(raw); ok {
+				return appendLowerQualified(dst, prefix, target, nil)
+			}
+			return appendLowerQualified(dst, v.currentNamespace, raw, nil)
+		}
+		first := raw[:slash]
+		rest := raw[slash+1:]
+		if prefix, target, ok := v.lookupClassAlias(first); ok {
+			return appendLowerQualified(dst, prefix, target, rest)
+		}
+		return appendLowerQualified(dst, v.currentNamespace, raw, nil)
+	default:
+		return dst
+	}
+}
+
+func builtinClassName(b []byte) (string, bool) {
+	switch len(b) {
+	case 3:
+		if equalFoldASCIIBytes(b, "int") {
+			return "int", true
+		}
+	case 4:
+		switch b[0] | 0x20 {
+		case 's':
+			if equalFoldASCIIBytes(b, "self") {
+				return "self", true
+			}
+		case 'b':
+			if equalFoldASCIIBytes(b, "bool") {
+				return "bool", true
+			}
+		case 'v':
+			if equalFoldASCIIBytes(b, "void") {
+				return "void", true
+			}
+		}
+	case 5:
+		if equalFoldASCIIBytes(b, "float") {
+			return "float", true
+		}
+	case 6:
+		switch b[0] | 0x20 {
+		case 's':
+			if equalFoldASCIIBytes(b, "static") {
+				return "static", true
+			}
+			if equalFoldASCIIBytes(b, "string") {
+				return "string", true
+			}
+		case 'p':
+			if equalFoldASCIIBytes(b, "parent") {
+				return "parent", true
+			}
+		case 'o':
+			if equalFoldASCIIBytes(b, "object") {
+				return "object", true
+			}
+		}
+	case 8:
+		if equalFoldASCIIBytes(b, "iterable") {
+			return "iterable", true
+		}
+	}
+	return "", false
+}
+
+func nameNodeRawBytes(node ast.Vertex) []byte {
+	switch n := node.(type) {
+	case *ast.Name:
+		if len(n.Parts) > 0 {
+			return []byte(joinNameParts(n.Parts))
+		}
+		return bytes.TrimPrefix(n.Value, []byte{'\\'})
+	case *ast.NameFullyQualified:
+		if len(n.Parts) > 0 {
+			return []byte(joinNameParts(n.Parts))
+		}
+		return bytes.TrimPrefix(n.Value, []byte{'\\'})
+	case *ast.NameRelative:
+		if len(n.Parts) > 0 {
+			return []byte(joinNameParts(n.Parts))
+		}
+		val := n.Value
+		if len(val) >= 9 && equalFoldASCIIBytes(val[:9], "namespace") {
+			val = val[9:]
+		}
+		return bytes.TrimPrefix(val, []byte{'\\'})
+	default:
+		return nil
 	}
 }
 
@@ -219,7 +604,7 @@ func (v *compileValidator) requireVersion(node ast.Vertex, introduced Version, f
 	if v.version >= introduced {
 		return
 	}
-	v.report(node, fmt.Sprintf("%s require PHP %s", feature, introduced))
+	v.report(node, feature+" require PHP "+introduced.String())
 }
 
 func (v *compileValidator) report(node ast.Vertex, message string) {
@@ -261,48 +646,34 @@ func (v *compileValidator) validateRoot(root *ast.Root) {
 		seenNamespace = true
 	}
 
-	for _, statement := range root.Stmts {
-		if _, ok := statement.(*ast.StmtNamespace); ok {
-			break
-		}
-		if !allowedBeforeNamespace(statement) && containsNamespace(root.Stmts) {
-			v.report(statement, "namespace declaration must be the first statement or follow declare")
-			break
+	if seenNamespace {
+		for _, statement := range root.Stmts {
+			if _, ok := statement.(*ast.StmtNamespace); ok {
+				break
+			}
+			if !allowedBeforeNamespace(statement) {
+				v.report(statement, "namespace declaration must be the first statement or follow declare")
+				break
+			}
 		}
 	}
 }
 
 func (v *compileValidator) validateDeclarationList(statements []ast.Vertex) {
-	functions := make(map[string]ast.Vertex)
-
+	var functions foldNameSet
 	for _, statement := range statements {
-		switch current := statement.(type) {
-		case *ast.StmtFunction:
-			v.trackDuplicate(functions, nodeName(current.Name), current, "function")
+		if current, ok := statement.(*ast.StmtFunction); ok {
+			name := nodeNameBytes(current.Name)
+			if len(name) > 0 && functions.add(name) {
+				v.report(current, fmt.Sprintf("cannot redeclare function %s", string(name)))
+			}
 		}
 	}
 }
 
-func (v *compileValidator) trackDuplicate(
-	seen map[string]ast.Vertex,
-	name string,
-	node ast.Vertex,
-	kind string,
-) {
-	key := strings.ToLower(name)
-	if key == "" {
-		return
-	}
-	if _, exists := seen[key]; exists {
-		v.report(node, fmt.Sprintf("cannot redeclare %s %s", kind, name))
-		return
-	}
-	seen[key] = node
-}
-
 func (v *compileValidator) validateClass(class *ast.StmtClass) {
 	modifiers := v.validateModifiers(class, class.Modifiers)
-	readonly := modifiers["readonly"]
+	readonly := modifiers&modReadonly != 0
 	if readonly {
 		v.requireVersion(class, PHP82, "readonly classes")
 	}
@@ -315,15 +686,18 @@ func (v *compileValidator) validateClassStatements(
 	readonlyClass bool,
 	statements []ast.Vertex,
 ) {
-	methods := make(map[string]ast.Vertex)
-	properties := make(map[string]ast.Vertex)
-	constants := make(map[string]ast.Vertex)
-	enumCases := make(map[string]ast.Vertex)
+	var methods foldNameSet
+	var properties exactNameSet
+	var constants exactNameSet
+	var enumCases exactNameSet
 
 	for _, statement := range statements {
 		switch current := statement.(type) {
 		case *ast.StmtClassMethod:
-			v.trackDuplicate(methods, nodeName(current.Name), current, "method")
+			name := nodeNameBytes(current.Name)
+			if len(name) > 0 && methods.add(name) {
+				v.report(current, fmt.Sprintf("cannot redeclare method %s", string(name)))
+			}
 		case *ast.StmtPropertyList:
 			if kind == "interface" {
 				if !current.Hooked {
@@ -336,11 +710,14 @@ func (v *compileValidator) validateClassStatements(
 				v.report(current, "enums may not declare properties")
 			}
 			for _, property := range current.Props {
-				v.trackDuplicateExact(properties, propertyName(property), property, "property")
+				name := propertyNameBytes(property)
+				if len(name) > 0 && properties.add(name) {
+					v.report(property, fmt.Sprintf("cannot redeclare property %s", string(name)))
+				}
 			}
 			if readonlyClass {
 				modifiers := modifierSet(current.Modifiers)
-				if modifiers["static"] {
+				if modifiers&modStatic != 0 {
 					v.report(current, "readonly classes cannot declare static properties")
 				}
 				if current.Type == nil {
@@ -352,61 +729,58 @@ func (v *compileValidator) validateClassStatements(
 				v.report(current, "trait constants require PHP 8.2")
 			}
 			for _, constant := range current.Consts {
-				v.trackDuplicateExact(constants, constantName(constant), constant, "class constant")
+				name := constantNameBytes(constant)
+				if len(name) > 0 && constants.add(name) {
+					v.report(constant, fmt.Sprintf("cannot redeclare class constant %s", string(name)))
+				}
 			}
 		case *ast.EnumCase:
-			v.trackDuplicateExact(enumCases, nodeName(current.Name), current, "enum case")
-			v.trackDuplicateExact(constants, nodeName(current.Name), current, "class constant")
+			name := nodeNameBytes(current.Name)
+			if len(name) > 0 {
+				if enumCases.add(name) {
+					v.report(current, fmt.Sprintf("cannot redeclare enum case %s", string(name)))
+				}
+				if constants.add(name) {
+					v.report(current, fmt.Sprintf("cannot redeclare class constant %s", string(name)))
+				}
+			}
 		}
 	}
 }
 
-func (v *compileValidator) trackDuplicateExact(
-	seen map[string]ast.Vertex,
-	name string,
-	node ast.Vertex,
-	kind string,
-) {
-	if name == "" {
-		return
-	}
-	if _, exists := seen[name]; exists {
-		v.report(node, fmt.Sprintf("cannot redeclare %s %s", kind, name))
-		return
-	}
-	seen[name] = node
-}
-
 func (v *compileValidator) validateMethod(method *ast.StmtClassMethod) {
 	modifiers := v.validateModifiers(method, method.Modifiers)
-	name := strings.ToLower(nodeName(method.Name))
+	nameBytes := nodeNameBytes(method.Name)
 	_, noBody := method.Stmt.(*ast.StmtNop)
 	owner := v.enclosingClassKind()
 
-	if modifiers["readonly"] {
+	if modifiers&modReadonly != 0 {
 		v.report(method, "methods cannot be readonly")
 	}
 	if name, ok := setVisibility(modifiers); ok {
 		v.report(method, fmt.Sprintf("cannot use the %s(set) modifier on a method", name))
 	}
-	if modifiers["abstract"] && !noBody {
+	if modifiers&modAbstract != 0 && !noBody {
 		v.report(method, "abstract methods cannot contain a body")
 	}
-	if !modifiers["abstract"] && noBody && owner != "interface" {
+	if modifiers&modAbstract == 0 && noBody && owner != "interface" {
 		v.report(method, "non-abstract methods must contain a body")
 	}
 	if owner == "interface" && !noBody {
 		v.report(method, "interface methods cannot contain a body")
 	}
-	if name == "__construct" && method.ReturnType != nil {
-		v.report(method.ReturnType, "constructors cannot declare a return type")
-	}
-	if name == "__destruct" {
-		if method.ReturnType != nil {
-			v.report(method.ReturnType, "destructors cannot declare a return type")
+	if len(nameBytes) == len("__construct") && nameBytes[0] == '_' {
+		if equalFoldASCIIBytes(nameBytes, "__construct") && method.ReturnType != nil {
+			v.report(method.ReturnType, "constructors cannot declare a return type")
 		}
-		if len(method.Params) > 0 {
-			v.report(method, "destructors cannot accept arguments")
+	} else if len(nameBytes) == len("__destruct") && nameBytes[0] == '_' {
+		if equalFoldASCIIBytes(nameBytes, "__destruct") {
+			if method.ReturnType != nil {
+				v.report(method.ReturnType, "destructors cannot declare a return type")
+			}
+			if len(method.Params) > 0 {
+				v.report(method, "destructors cannot accept arguments")
+			}
 		}
 	}
 
@@ -444,8 +818,7 @@ func (v *compileValidator) validateArgument(argument *ast.Argument) {
 }
 
 func (v *compileValidator) validateNumberLiteral(number *ast.ScalarLnumber) {
-	value := string(number.Value)
-	if len(value) >= 2 && value[0] == '0' && (value[1] == 'o' || value[1] == 'O') {
+	if len(number.Value) >= 2 && number.Value[0] == '0' && (number.Value[1] == 'o' || number.Value[1] == 'O') {
 		v.requireVersion(number, PHP81, "explicit octal notation")
 	}
 }
@@ -498,59 +871,60 @@ func positionContains(container, child ast.Vertex) bool {
 }
 
 func (v *compileValidator) validateParameterNames(parameters []ast.Vertex) {
-	seen := make(map[string]ast.Vertex)
+	if len(parameters) <= 1 {
+		return
+	}
+	var seen exactNameSet
 	for _, parameterNode := range parameters {
 		parameter, ok := parameterNode.(*ast.Parameter)
 		if !ok {
 			continue
 		}
-		name := variableName(parameter.Var)
-		if _, exists := seen[name]; exists && name != "" {
-			v.report(parameter, fmt.Sprintf("duplicate parameter $%s", name))
+		name := variableNameBytes(parameter.Var)
+		if len(name) > 0 && seen.add(name) {
+			v.report(parameter, fmt.Sprintf("duplicate parameter $%s", string(name)))
 		}
-		seen[name] = parameter
 	}
 }
 
 func (v *compileValidator) validateParameter(parameter *ast.Parameter) {
-	modifiers := v.validateModifiers(parameter, parameter.Modifiers)
-	readonly := modifiers["readonly"] && v.version >= PHP81
-	if modifiers["readonly"] && v.version < PHP81 && parameter.Type != nil {
-		v.requireVersion(parameter, PHP81, "readonly promoted properties")
-	}
-	_, asymmetric := setVisibility(modifiers)
-	promoted := modifiers["public"] || modifiers["protected"] ||
-		modifiers["private"] || modifiers["final"] || asymmetric || readonly || len(parameter.Hooks) > 0
-	v.validateAsymmetricUse(parameter, modifiers, parameter.Type != nil)
+	if len(parameter.Modifiers) > 0 || len(parameter.Hooks) > 0 {
+		modifiers := v.validateModifiers(parameter, parameter.Modifiers)
+		readonly := modifiers&modReadonly != 0 && v.version >= PHP81
+		if modifiers&modReadonly != 0 && v.version < PHP81 && parameter.Type != nil {
+			v.requireVersion(parameter, PHP81, "readonly promoted properties")
+		}
+		asymmetric := modifiers&modSetVisMask != 0
+		promoted := modifiers&(modPlainVisMask|modFinal) != 0 || asymmetric || readonly || len(parameter.Hooks) > 0
+		v.validateAsymmetricUse(parameter, modifiers, parameter.Type != nil)
 
-	if promoted {
-		v.requireVersion(parameter, PHP80, "constructor property promotion")
-	}
-	if readonly {
-		if parameter.Type == nil {
+		if promoted {
+			v.requireVersion(parameter, PHP80, "constructor property promotion")
+		}
+		if readonly && parameter.Type == nil {
 			v.report(parameter, "readonly properties must have a type")
 		}
-	}
-	if promoted {
-		method := v.enclosingMethod()
-		if method == nil || !strings.EqualFold(nodeName(method.Name), "__construct") {
-			v.report(parameter, "promoted properties are only allowed in constructors")
+		if promoted {
+			method := v.enclosingMethod()
+			if method == nil || !equalFoldASCIIBytes(nodeNameBytes(method.Name), "__construct") {
+				v.report(parameter, "promoted properties are only allowed in constructors")
+			}
+			if parameter.VariadicTkn != nil {
+				v.report(parameter, "promoted properties cannot be variadic")
+			}
 		}
-		if parameter.VariadicTkn != nil {
-			v.report(parameter, "promoted properties cannot be variadic")
-		}
-	}
 
-	if len(parameter.Hooks) > 0 {
-		// A promoted parameter default initializes the parameter, not the property.
-		property := &ast.StmtPropertyList{
-			Position: parameter.Position, Modifiers: parameter.Modifiers, Type: parameter.Type,
-			Hooked: true, Hooks: parameter.Hooks,
-			Props: []ast.Vertex{&ast.StmtProperty{Position: parameter.Var.GetPosition(), Var: parameter.Var}},
+		if len(parameter.Hooks) > 0 {
+			// A promoted parameter default initializes the parameter, not the property.
+			property := &ast.StmtPropertyList{
+				Position: parameter.Position, Modifiers: parameter.Modifiers, Type: parameter.Type,
+				Hooked: true, Hooks: parameter.Hooks,
+				Props: []ast.Vertex{&ast.StmtProperty{Position: parameter.Var.GetPosition(), Var: parameter.Var}},
+			}
+			v.verifyHookedProperty(property, v.enclosingClassKind())
+			v.validateType(parameter.Type, typeContextProperty)
+			v.validateHookBodies(parameter.Hooks)
 		}
-		v.verifyHookedProperty(property, v.enclosingClassKind())
-		v.validateType(parameter.Type, typeContextProperty)
-		v.validateHookBodies(parameter.Hooks)
 	}
 
 	v.validateType(parameter.Type, typeContextParameter)
@@ -562,24 +936,24 @@ func (v *compileValidator) validateParameter(parameter *ast.Parameter) {
 
 func (v *compileValidator) validatePropertyList(property *ast.StmtPropertyList) {
 	modifiers := v.validateModifiers(property, property.Modifiers)
-	readonly := modifiers["readonly"] && v.version >= PHP81
+	readonly := modifiers&modReadonly != 0 && v.version >= PHP81
 	if property.Type != nil {
 		v.requireVersion(property.Type, PHP74, "typed properties")
 	}
-	if modifiers["readonly"] && v.version < PHP81 && property.Type != nil {
+	if modifiers&modReadonly != 0 && v.version < PHP81 && property.Type != nil {
 		v.requireVersion(property, PHP81, "readonly properties")
 	}
-	if modifiers["abstract"] && !property.Hooked {
+	if modifiers&modAbstract != 0 && !property.Hooked {
 		v.report(property, "properties cannot be abstract")
 	}
-	if modifiers["final"] {
+	if modifiers&modFinal != 0 {
 		v.requireVersion(property, PHP84, "final properties")
 	}
 	if readonly {
 		if property.Type == nil {
 			v.report(property, "readonly properties must have a type")
 		}
-		if modifiers["static"] {
+		if modifiers&modStatic != 0 {
 			v.report(property, "static properties cannot be readonly")
 		}
 	}
@@ -595,10 +969,8 @@ func (v *compileValidator) validatePropertyList(property *ast.StmtPropertyList) 
 		if !ok || current.Expr == nil {
 			continue
 		}
-		if readonly || v.enclosingReadonlyClass() {
-			if v.version < PHP86 {
-				v.report(current, "readonly properties cannot have default values")
-			}
+		if v.version < PHP86 && (readonly || v.enclosingReadonlyClass()) {
+			v.report(current, "readonly properties cannot have default values")
 		}
 		if !isConstantExpression(current.Expr, v.version, constantContextProperty) {
 			v.report(current.Expr, "property default value must be a constant expression")
@@ -608,19 +980,19 @@ func (v *compileValidator) validatePropertyList(property *ast.StmtPropertyList) 
 
 func (v *compileValidator) validateClassConstants(constants *ast.StmtClassConstList) {
 	modifiers := v.validateModifiers(constants, constants.Modifiers)
-	if modifiers["abstract"] {
+	if modifiers&modAbstract != 0 {
 		v.report(constants, "class constants cannot be abstract")
 	}
-	if modifiers["static"] {
+	if modifiers&modStatic != 0 {
 		v.report(constants, "class constants cannot be static")
 	}
-	if modifiers["readonly"] {
+	if modifiers&modReadonly != 0 {
 		v.report(constants, "class constants cannot be readonly")
 	}
 	if name, ok := setVisibility(modifiers); ok {
 		v.report(constants, fmt.Sprintf("cannot use the %s(set) modifier on a class constant", name))
 	}
-	if modifiers["final"] {
+	if modifiers&modFinal != 0 {
 		v.requireVersion(constants, PHP81, "final class constants")
 	}
 	v.validateConstants(constants.Consts, "class constant", constantContextClassConstant)
@@ -634,7 +1006,7 @@ func (v *compileValidator) validateEnumCase(enumCase *ast.EnumCase) {
 // class constants and enum cases: any semi-reserved keyword is a valid name,
 // except "class", which is reserved for the ::class name fetch.
 func (v *compileValidator) validateClassConstantName(name ast.Vertex) {
-	if strings.EqualFold(nodeName(name), "class") {
+	if equalFoldASCIIBytes(nodeNameBytes(name), "class") {
 		v.report(name, "a class constant must not be called 'class'; it is reserved for class name fetching")
 	}
 }
@@ -671,8 +1043,8 @@ func (v *compileValidator) validateStaticVariable(variable *ast.StmtStaticVar) {
 }
 
 func (v *compileValidator) validateTraitAlias(alias *ast.StmtTraitUseAlias) {
-	name := strings.ToLower(nodeName(alias.Modifier))
-	visibility, ok := splitSetVisibility(name)
+	bit, _ := parseModifier(alias.Modifier)
+	visibility, ok := setVisibility(bit)
 	if !ok {
 		return
 	}
@@ -683,9 +1055,8 @@ func (v *compileValidator) validateTraitAlias(alias *ast.StmtTraitUseAlias) {
 	v.report(target, fmt.Sprintf("cannot use the %s(set) modifier on a method", visibility))
 }
 
-func (v *compileValidator) validateAsymmetricUse(node ast.Vertex, modifiers map[string]bool, hasType bool) {
-	setName, hasSet := setVisibility(modifiers)
-	if !hasSet {
+func (v *compileValidator) validateAsymmetricUse(node ast.Vertex, modifiers modifierFlags, hasType bool) {
+	if modifiers&modSetVisMask == 0 {
 		return
 	}
 	v.requireVersion(node, PHP84, "asymmetric property visibility")
@@ -695,73 +1066,165 @@ func (v *compileValidator) validateAsymmetricUse(node ast.Vertex, modifiers map[
 	if !hasType {
 		v.report(node, "property with asymmetric visibility must have type")
 	}
-	if modifiers["static"] && v.version < PHP85 {
+	if modifiers&modStatic != 0 && v.version < PHP85 {
 		v.report(node, "asymmetric visibility for static properties requires PHP 8.5")
 	}
-	if getName, ok := plainVisibility(modifiers); ok && visibilityStrength(getName) < visibilityStrength(setName) {
+	if getStrength := plainVisibilityStrength(modifiers); getStrength != 0 && getStrength < setVisibilityStrength(modifiers) {
 		v.report(node, "property visibility must not be weaker than set visibility")
 	}
 }
 
-func plainVisibility(modifiers map[string]bool) (string, bool) {
-	for _, visibility := range []string{"public", "protected", "private"} {
-		if modifiers[visibility] {
-			return visibility, true
-		}
-	}
-	return "", false
-}
-
-func visibilityStrength(name string) int {
-	switch name {
-	case "private":
-		return 1
-	case "protected":
-		return 2
-	case "public":
+func plainVisibilityStrength(modifiers modifierFlags) int {
+	switch {
+	case modifiers&modPublic != 0:
 		return 3
+	case modifiers&modProtected != 0:
+		return 2
+	case modifiers&modPrivate != 0:
+		return 1
 	default:
 		return 0
 	}
 }
 
-func setVisibility(modifiers map[string]bool) (string, bool) {
-	for _, visibility := range []string{"public", "protected", "private"} {
-		if modifiers[visibility+"(set)"] {
-			return visibility, true
-		}
+func setVisibilityStrength(modifiers modifierFlags) int {
+	switch {
+	case modifiers&modPublicSet != 0:
+		return 3
+	case modifiers&modProtectedSet != 0:
+		return 2
+	case modifiers&modPrivateSet != 0:
+		return 1
+	default:
+		return 0
 	}
-	return "", false
 }
 
-func splitSetVisibility(name string) (string, bool) {
-	visibility, ok := strings.CutSuffix(name, "(set)")
-	if !ok || (visibility != "public" && visibility != "protected" && visibility != "private") {
+func setVisibility(modifiers modifierFlags) (string, bool) {
+	switch {
+	case modifiers&modPublicSet != 0:
+		return "public", true
+	case modifiers&modProtectedSet != 0:
+		return "protected", true
+	case modifiers&modPrivateSet != 0:
+		return "private", true
+	default:
 		return "", false
 	}
-	return visibility, true
+}
+
+func parseModifier(node ast.Vertex) (modifierFlags, string) {
+	if ident, ok := node.(*ast.Identifier); ok {
+		if ident.IdentifierTkn != nil {
+			switch ident.IdentifierTkn.ID {
+			case token.T_PUBLIC:
+				return modPublic, "public"
+			case token.T_PROTECTED:
+				return modProtected, "protected"
+			case token.T_PRIVATE:
+				return modPrivate, "private"
+			case token.T_PUBLIC_SET:
+				return modPublicSet, "public(set)"
+			case token.T_PROTECTED_SET:
+				return modProtectedSet, "protected(set)"
+			case token.T_PRIVATE_SET:
+				return modPrivateSet, "private(set)"
+			case token.T_STATIC:
+				return modStatic, "static"
+			case token.T_ABSTRACT:
+				return modAbstract, "abstract"
+			case token.T_FINAL:
+				return modFinal, "final"
+			case token.T_READONLY:
+				return modReadonly, "readonly"
+			case token.T_VAR:
+				return modVar, "var"
+			}
+		}
+		return parseModifierBytes(ident.Value)
+	}
+	return parseModifierBytes(nodeNameBytes(node))
+}
+
+func parseModifierBytes(b []byte) (modifierFlags, string) {
+	switch len(b) {
+	case 3:
+		if equalFoldASCIIBytes(b, "var") {
+			return modVar, "var"
+		}
+	case 5:
+		if equalFoldASCIIBytes(b, "final") {
+			return modFinal, "final"
+		}
+	case 6:
+		switch b[0] | 0x20 {
+		case 'p':
+			if equalFoldASCIIBytes(b, "public") {
+				return modPublic, "public"
+			}
+		case 's':
+			if equalFoldASCIIBytes(b, "static") {
+				return modStatic, "static"
+			}
+		}
+	case 7:
+		if equalFoldASCIIBytes(b, "private") {
+			return modPrivate, "private"
+		}
+	case 8:
+		switch b[0] | 0x20 {
+		case 'a':
+			if equalFoldASCIIBytes(b, "abstract") {
+				return modAbstract, "abstract"
+			}
+		case 'r':
+			if equalFoldASCIIBytes(b, "readonly") {
+				return modReadonly, "readonly"
+			}
+		}
+	case 9:
+		if equalFoldASCIIBytes(b, "protected") {
+			return modProtected, "protected"
+		}
+	case 11:
+		if equalFoldASCIIBytes(b, "public(set)") {
+			return modPublicSet, "public(set)"
+		}
+	case 12:
+		if equalFoldASCIIBytes(b, "private(set)") {
+			return modPrivateSet, "private(set)"
+		}
+	case 14:
+		if equalFoldASCIIBytes(b, "protected(set)") {
+			return modProtectedSet, "protected(set)"
+		}
+	}
+	return 0, ""
 }
 
 func (v *compileValidator) validateModifiers(
 	node ast.Vertex,
 	modifierNodes []ast.Vertex,
-) map[string]bool {
-	seen := make(map[string]bool)
+) modifierFlags {
+	if len(modifierNodes) == 0 {
+		return 0
+	}
+	var seen modifierFlags
 	accessCount := 0
 	setCount := 0
 	for _, modifier := range modifierNodes {
-		name := strings.ToLower(nodeName(modifier))
-		if name == "" {
+		bit, name := parseModifier(modifier)
+		if bit == 0 {
 			continue
 		}
-		if seen[name] {
+		if seen&bit != 0 {
 			v.report(modifier, fmt.Sprintf("duplicate %s modifier", name))
 		}
-		seen[name] = true
-		if name == "public" || name == "protected" || name == "private" {
+		seen |= bit
+		if bit&modPlainVisMask != 0 {
 			accessCount++
 		}
-		if _, ok := splitSetVisibility(name); ok {
+		if bit&modSetVisMask != 0 {
 			setCount++
 		}
 	}
@@ -769,10 +1232,10 @@ func (v *compileValidator) validateModifiers(
 	if accessCount > 1 || setCount > 1 {
 		v.report(node, "multiple access type modifiers are not allowed")
 	}
-	if seen["abstract"] && seen["final"] {
+	if seen&(modAbstract|modFinal) == modAbstract|modFinal {
 		v.report(node, "a declaration cannot be both abstract and final")
 	}
-	if seen["abstract"] && seen["private"] {
+	if seen&(modAbstract|modPrivate) == modAbstract|modPrivate {
 		v.report(node, "a private declaration cannot be abstract")
 	}
 	return seen
@@ -817,26 +1280,50 @@ func (v *compileValidator) breakableLevels() int {
 
 func (v *compileValidator) validateReturn(statement *ast.StmtReturn) {
 	returnType := v.enclosingReturnType()
-	if statement.Expr != nil && strings.EqualFold(simpleTypeName(returnType), "void") {
+	if returnType == nil {
+		return
+	}
+	b := simpleTypeNameBytes(returnType)
+	if statement.Expr != nil && equalFoldASCIIBytes(b, "void") {
 		v.report(statement, "a void function must not return a value")
 	}
-	if statement.Expr == nil && strings.EqualFold(simpleTypeName(returnType), "never") {
+	if statement.Expr == nil && equalFoldASCIIBytes(b, "never") {
 		v.report(statement, "a never-returning function must not return")
 	}
 }
 
 func (v *compileValidator) validateYield(node ast.Vertex) {
 	returnType := v.enclosingReturnType()
-	name := strings.ToLower(strings.TrimPrefix(simpleTypeName(returnType), `\`))
-	if name == "" {
+	b := simpleTypeNameBytes(returnType)
+	if len(b) > 0 && b[0] == '\\' {
+		b = b[1:]
+	}
+	if len(b) == 0 {
 		return
 	}
-	switch name {
-	case "generator", "iterator", "traversable", "iterable", "object", "mixed":
-		return
-	default:
-		v.report(node, fmt.Sprintf("generator return type %s is not compatible with Generator", name))
+	switch len(b) {
+	case 5:
+		if equalFoldASCIIBytes(b, "mixed") {
+			return
+		}
+	case 6:
+		if equalFoldASCIIBytes(b, "object") {
+			return
+		}
+	case 8:
+		if equalFoldASCIIBytes(b, "iterator") || equalFoldASCIIBytes(b, "iterable") {
+			return
+		}
+	case 9:
+		if equalFoldASCIIBytes(b, "generator") {
+			return
+		}
+	case 11:
+		if equalFoldASCIIBytes(b, "traversable") {
+			return
+		}
 	}
+	v.report(node, fmt.Sprintf("generator return type %s is not compatible with Generator", asciiLowerString(b)))
 }
 
 func (v *compileValidator) enclosingReturnType() ast.Vertex {
@@ -887,20 +1374,14 @@ func (v *compileValidator) enclosingReadonlyClass() bool {
 	for index := len(v.stack) - 1; index >= 0; index-- {
 		class, ok := v.stack[index].(*ast.StmtClass)
 		if ok {
-			return modifierSet(class.Modifiers)["readonly"]
+			return modifierSet(class.Modifiers)&modReadonly != 0
 		}
 	}
 	return false
 }
 
 func interfacePropertyVisibilityForbidden(modifiers []ast.Vertex) bool {
-	for _, modifier := range modifiers {
-		switch strings.ToLower(nodeName(modifier)) {
-		case "protected", "private":
-			return true
-		}
-	}
-	return false
+	return modifierSet(modifiers)&(modProtected|modPrivate) != 0
 }
 
 // verifyHookedProperty applies PHP's virtual-property rules. Set visibility
@@ -933,16 +1414,16 @@ func (v *compileValidator) verifyHookedProperty(property *ast.StmtPropertyList, 
 	}
 }
 
-func asymmetricSetVisibility(modifiers map[string]bool) bool {
-	setName, ok := setVisibility(modifiers)
-	if !ok {
+func asymmetricSetVisibility(modifiers modifierFlags) bool {
+	setStrength := setVisibilityStrength(modifiers)
+	if setStrength == 0 {
 		return false
 	}
-	getName := "public"
-	if plain, ok := plainVisibility(modifiers); ok {
-		getName = plain
+	getStrength := plainVisibilityStrength(modifiers)
+	if getStrength == 0 {
+		getStrength = 3 // public
 	}
-	return visibilityStrength(setName) < visibilityStrength(getName)
+	return setStrength < getStrength
 }
 
 func hookShape(hooks []ast.PropertyHook) (hasGet, hasSet, getByRef bool) {
@@ -969,7 +1450,7 @@ func propertyHasDefault(property *ast.StmtPropertyList) bool {
 }
 
 func hooksUseProperty(property *ast.StmtPropertyList) bool {
-	name := []byte(propertyBareName(property))
+	name := propertyBareName(property)
 	if len(name) == 0 {
 		return false
 	}
@@ -984,17 +1465,16 @@ func hooksUseProperty(property *ast.StmtPropertyList) bool {
 	return false
 }
 
-func propertyBareName(property *ast.StmtPropertyList) string {
+func propertyBareName(property *ast.StmtPropertyList) []byte {
 	if len(property.Props) == 0 {
-		return ""
+		return nil
 	}
-	name := propertyName(property.Props[0])
-	return strings.TrimPrefix(name, "$")
+	return propertyNameBytes(property.Props[0])
 }
 
 func hookBodyUsesProperty(hook ast.PropertyHook, name []byte) bool {
 	finder := &propertyUseFinder{name: name}
-	walk := traverser.NewTraverser(finder)
+	walk := traverser.NewNodeTraverser(finder, nil)
 	if hook.Kind == ast.PropertyHookShort {
 		walk.Traverse(hook.Body)
 	}
@@ -1005,12 +1485,14 @@ func hookBodyUsesProperty(hook ast.PropertyHook, name []byte) bool {
 }
 
 type propertyUseFinder struct {
-	visitor.Null
 	name  []byte
 	found bool
 }
 
 func (f *propertyUseFinder) EnterNode(node ast.Vertex) bool {
+	if f.found {
+		return false
+	}
 	switch node.(type) {
 	case *ast.ExprClosure, *ast.ExprArrowFunction, *ast.StmtClass, *ast.StmtFunction:
 		return false
@@ -1019,10 +1501,12 @@ func (f *propertyUseFinder) EnterNode(node ast.Vertex) bool {
 	case *ast.ExprPropertyFetch:
 		if propertyFetchUses(current.Var, current.Prop, current.OpenCurlyBracketTkn, f.name) {
 			f.found = true
+			return false
 		}
 	case *ast.ExprNullsafePropertyFetch:
 		if propertyFetchUses(current.Var, current.Prop, current.OpenCurlyBracketTkn, f.name) {
 			f.found = true
+			return false
 		}
 	}
 	return true
@@ -1038,7 +1522,7 @@ func propertyFetchUses(object, prop ast.Vertex, computed *token.Token, name []by
 		literal, ok := constantPropertyName(prop)
 		return ok && bytes.Equal(literal, name)
 	}
-	return bytes.Equal([]byte(nodeName(prop)), name)
+	return bytes.Equal(nodeNameBytes(prop), name)
 }
 
 func isBracketProperty(node ast.Vertex) bool {
@@ -1077,16 +1561,43 @@ func isThisVariable(node ast.Vertex) bool {
 	if !ok {
 		return false
 	}
-	value := strings.TrimPrefix(nodeName(variable.Name), "$")
-	return value == "this"
+	value := variableNameBytes(variable)
+	return len(value) == 4 && string(value) == "this"
 }
 
-func modifierSet(modifiers []ast.Vertex) map[string]bool {
-	result := make(map[string]bool)
+func modifierSet(modifiers []ast.Vertex) modifierFlags {
+	var result modifierFlags
 	for _, modifier := range modifiers {
-		result[strings.ToLower(nodeName(modifier))] = true
+		bit, _ := parseModifier(modifier)
+		result |= bit
 	}
 	return result
+}
+
+func nodeNameBytes(node ast.Vertex) []byte {
+	switch current := node.(type) {
+	case *ast.Identifier:
+		return current.Value
+	case *ast.NamePart:
+		return current.Value
+	case *ast.Name:
+		if len(current.Parts) == 0 {
+			return current.Value
+		}
+		return []byte(joinNameParts(current.Parts))
+	case *ast.NameFullyQualified:
+		if len(current.Parts) == 0 {
+			return current.Value
+		}
+		return []byte(`\` + joinNameParts(current.Parts))
+	case *ast.NameRelative:
+		if len(current.Parts) == 0 {
+			return current.Value
+		}
+		return []byte(`namespace\` + joinNameParts(current.Parts))
+	default:
+		return nil
+	}
 }
 
 func nodeName(node ast.Vertex) string {
@@ -1125,28 +1636,44 @@ func joinNameParts(parts []ast.Vertex) string {
 	return strings.Join(names, `\`)
 }
 
-func variableName(node ast.Vertex) string {
+func variableNameBytes(node ast.Vertex) []byte {
 	variable, ok := node.(*ast.ExprVariable)
 	if !ok {
-		return ""
+		return nil
 	}
-	return strings.TrimPrefix(nodeName(variable.Name), "$")
+	b := nodeNameBytes(variable.Name)
+	if len(b) > 0 && b[0] == '$' {
+		return b[1:]
+	}
+	return b
+}
+
+func variableName(node ast.Vertex) string {
+	return string(variableNameBytes(node))
+}
+
+func propertyNameBytes(node ast.Vertex) []byte {
+	property, ok := node.(*ast.StmtProperty)
+	if !ok {
+		return nil
+	}
+	return variableNameBytes(property.Var)
 }
 
 func propertyName(node ast.Vertex) string {
-	property, ok := node.(*ast.StmtProperty)
+	return string(propertyNameBytes(node))
+}
+
+func constantNameBytes(node ast.Vertex) []byte {
+	constant, ok := node.(*ast.StmtConstant)
 	if !ok {
-		return ""
+		return nil
 	}
-	return variableName(property.Var)
+	return nodeNameBytes(constant.Name)
 }
 
 func constantName(node ast.Vertex) string {
-	constant, ok := node.(*ast.StmtConstant)
-	if !ok {
-		return ""
-	}
-	return nodeName(constant.Name)
+	return string(constantNameBytes(node))
 }
 
 func integerLiteral(node ast.Vertex) (int, bool) {
@@ -1166,21 +1693,12 @@ func integerLiteral(node ast.Vertex) (int, bool) {
 	}
 }
 
-func containsNamespace(statements []ast.Vertex) bool {
-	for _, statement := range statements {
-		if _, ok := statement.(*ast.StmtNamespace); ok {
-			return true
-		}
-	}
-	return false
-}
-
 func allowedBeforeNamespace(statement ast.Vertex) bool {
 	switch current := statement.(type) {
 	case *ast.StmtDeclare, *ast.StmtNop:
 		return true
 	case *ast.StmtInlineHtml:
-		return strings.TrimSpace(string(current.Value)) == ""
+		return len(bytes.TrimSpace(current.Value)) == 0
 	default:
 		return false
 	}
@@ -1196,13 +1714,116 @@ func allowedOutsideNamespace(statement ast.Vertex) bool {
 
 // Hooks have their own function scope, independent of the enclosing constructor.
 func (v *compileValidator) validateHookBodies(hooks []ast.PropertyHook) {
+	walk := traverser.NewNodeTraverser(v, v)
+	var closure ast.ExprClosure
 	for _, hook := range hooks {
-		v.stack = append(v.stack, &ast.ExprClosure{})
-		walk := traverser.NewTraverser(v)
+		v.stack = append(v.stack, &closure)
 		walk.Traverse(hook.Body)
 		for _, statement := range hook.Stmts {
 			walk.Traverse(statement)
 		}
 		v.stack = v.stack[:len(v.stack)-1]
 	}
+}
+
+// exactNameSet tracks duplicate byte-slice names without heap allocation for
+// up to 8 entries and overflows to a map beyond that.
+type exactNameSet struct {
+	inline   [8][]byte
+	count    int
+	overflow map[string]struct{}
+}
+
+func (s *exactNameSet) add(name []byte) bool {
+	if s.overflow != nil {
+		if _, exists := s.overflow[string(name)]; exists {
+			return true
+		}
+		s.overflow[string(name)] = struct{}{}
+		return false
+	}
+	for i := 0; i < s.count; i++ {
+		if bytes.Equal(s.inline[i], name) {
+			return true
+		}
+	}
+	if s.count < len(s.inline) {
+		s.inline[s.count] = name
+		s.count++
+		return false
+	}
+	s.overflow = make(map[string]struct{}, 16)
+	for i := 0; i < s.count; i++ {
+		s.overflow[string(s.inline[i])] = struct{}{}
+	}
+	s.overflow[string(name)] = struct{}{}
+	return false
+}
+
+// foldNameSet tracks case-insensitive ASCII duplicate names without heap
+// allocation for up to 8 entries and overflows to a map beyond that.
+type foldNameSet struct {
+	inline   [8][]byte
+	count    int
+	overflow map[string]struct{}
+}
+
+func (s *foldNameSet) add(name []byte) bool {
+	if s.overflow != nil {
+		var buf [64]byte
+		if len(name) <= len(buf) {
+			for i, c := range name {
+				if c >= 'A' && c <= 'Z' {
+					c += 'a' - 'A'
+				}
+				buf[i] = c
+			}
+			if _, exists := s.overflow[string(buf[:len(name)])]; exists {
+				return true
+			}
+			s.overflow[string(buf[:len(name)])] = struct{}{}
+			return false
+		}
+		key := asciiLowerString(name)
+		if _, exists := s.overflow[key]; exists {
+			return true
+		}
+		s.overflow[key] = struct{}{}
+		return false
+	}
+	for i := 0; i < s.count; i++ {
+		if equalFoldASCIISlices(s.inline[i], name) {
+			return true
+		}
+	}
+	if s.count < len(s.inline) {
+		s.inline[s.count] = name
+		s.count++
+		return false
+	}
+	s.overflow = make(map[string]struct{}, 16)
+	for i := 0; i < s.count; i++ {
+		s.overflow[asciiLowerString(s.inline[i])] = struct{}{}
+	}
+	s.overflow[asciiLowerString(name)] = struct{}{}
+	return false
+}
+
+func equalFoldASCIISlices(a, b []byte) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := 0; i < len(a); i++ {
+		ca, cb := a[i], b[i]
+		if ca >= 'A' && ca <= 'Z' {
+			ca += 'a' - 'A'
+		}
+		if cb >= 'A' && cb <= 'Z' {
+			cb += 'a' - 'A'
+		}
+		if ca != cb {
+			return false
+		}
+	}
+	return true
 }

@@ -110,10 +110,22 @@ func (v Version) valid() bool {
 	return v >= PHP72 && v <= PHP86
 }
 
-func (v Version) internal() *phpversion.Version {
-	if v <= PHP74 {
-		return &phpversion.Version{Major: 7, Minor: uint64(v-PHP72) + 2}
-	}
+var internalVersions = [...]phpversion.Version{
+	PHP72: {Major: 7, Minor: 2},
+	PHP73: {Major: 7, Minor: 3},
+	PHP74: {Major: 7, Minor: 4},
+	PHP80: {Major: 8, Minor: 0},
+	PHP81: {Major: 8, Minor: 1},
+	PHP82: {Major: 8, Minor: 2},
+	PHP83: {Major: 8, Minor: 3},
+	PHP84: {Major: 8, Minor: 4},
+	PHP85: {Major: 8, Minor: 5},
+	PHP86: {Major: 8, Minor: 6},
+}
 
+func (v Version) internal() *phpversion.Version {
+	if v >= PHP72 && v <= PHP86 {
+		return &internalVersions[v]
+	}
 	return &phpversion.Version{Major: 8, Minor: uint64(v - PHP80)}
 }
