@@ -54,26 +54,381 @@ type keyword struct {
 
 func (lex *Lexer) identifierToken() token.ID {
 	word := lex.data[lex.ts:lex.te]
-	for _, kw := range keywordsByLen[len(word)] {
-		if !equalFoldASCII(word, kw.text) {
-			continue
-		}
-		if kw.gated && !lex.versionAtLeast(kw.major, kw.minor) {
-			return token.T_STRING
-		}
-		if kw.id == token.T_PUBLIC || kw.id == token.T_PROTECTED || kw.id == token.T_PRIVATE {
-			if lex.consumeSetVisibility() {
-				switch kw.id {
-				case token.T_PROTECTED:
-					return token.T_PROTECTED_SET
-				case token.T_PRIVATE:
-					return token.T_PRIVATE_SET
-				default:
-					return token.T_PUBLIC_SET
+	switch len(word) {
+	case 2:
+		switch word[0] | 0x20 {
+		case 'a':
+			if word[1]|0x20 == 's' {
+				return token.T_AS
+			}
+		case 'd':
+			if word[1]|0x20 == 'o' {
+				return token.T_DO
+			}
+		case 'f':
+			if word[1]|0x20 == 'n' {
+				if lex.versionAtLeast(7, 4) {
+					return token.T_FN
 				}
+				return token.T_STRING
+			}
+		case 'i':
+			if word[1]|0x20 == 'f' {
+				return token.T_IF
+			}
+		case 'o':
+			if word[1]|0x20 == 'r' {
+				return token.T_LOGICAL_OR
 			}
 		}
-		return kw.id
+	case 3:
+		switch word[0] | 0x20 {
+		case 'a':
+			if equalFoldASCII(word, "and") {
+				return token.T_LOGICAL_AND
+			}
+		case 'd':
+			if equalFoldASCII(word, "die") {
+				return token.T_EXIT
+			}
+		case 'f':
+			if equalFoldASCII(word, "for") {
+				return token.T_FOR
+			}
+		case 'n':
+			if equalFoldASCII(word, "new") {
+				return token.T_NEW
+			}
+		case 't':
+			if equalFoldASCII(word, "try") {
+				return token.T_TRY
+			}
+		case 'u':
+			if equalFoldASCII(word, "use") {
+				return token.T_USE
+			}
+		case 'v':
+			if equalFoldASCII(word, "var") {
+				return token.T_VAR
+			}
+		case 'x':
+			if equalFoldASCII(word, "xor") {
+				return token.T_LOGICAL_XOR
+			}
+		}
+	case 4:
+		switch word[0] | 0x20 {
+		case 'c':
+			if equalFoldASCII(word, "case") {
+				return token.T_CASE
+			}
+		case 'e':
+			switch word[1] | 0x20 {
+			case 'c':
+				if equalFoldASCII(word, "echo") {
+					return token.T_ECHO
+				}
+			case 'l':
+				if equalFoldASCII(word, "else") {
+					return token.T_ELSE
+				}
+			case 'n':
+				if equalFoldASCII(word, "enum") {
+					if lex.versionAtLeast(8, 0) {
+						return token.T_ENUM
+					}
+					return token.T_STRING
+				}
+			case 'v':
+				if equalFoldASCII(word, "eval") {
+					return token.T_EVAL
+				}
+			case 'x':
+				if equalFoldASCII(word, "exit") {
+					return token.T_EXIT
+				}
+			}
+		case 'g':
+			if equalFoldASCII(word, "goto") {
+				return token.T_GOTO
+			}
+		case 'l':
+			if equalFoldASCII(word, "list") {
+				return token.T_LIST
+			}
+		}
+	case 5:
+		switch word[0] | 0x20 {
+		case 'a':
+			if equalFoldASCII(word, "array") {
+				return token.T_ARRAY
+			}
+		case 'b':
+			if equalFoldASCII(word, "break") {
+				return token.T_BREAK
+			}
+		case 'c':
+			switch word[1] | 0x20 {
+			case 'a':
+				if equalFoldASCII(word, "catch") {
+					return token.T_CATCH
+				}
+			case 'l':
+				if equalFoldASCII(word, "class") {
+					return token.T_CLASS
+				}
+				if equalFoldASCII(word, "clone") {
+					return token.T_CLONE
+				}
+			case 'o':
+				if equalFoldASCII(word, "const") {
+					return token.T_CONST
+				}
+			}
+		case 'e':
+			if equalFoldASCII(word, "empty") {
+				return token.T_EMPTY
+			}
+			if equalFoldASCII(word, "endif") {
+				return token.T_ENDIF
+			}
+		case 'f':
+			if equalFoldASCII(word, "final") {
+				return token.T_FINAL
+			}
+		case 'i':
+			if equalFoldASCII(word, "isset") {
+				return token.T_ISSET
+			}
+		case 'm':
+			if equalFoldASCII(word, "match") {
+				if lex.versionAtLeast(8, 0) {
+					return token.T_MATCH
+				}
+				return token.T_STRING
+			}
+		case 'p':
+			if equalFoldASCII(word, "print") {
+				return token.T_PRINT
+			}
+		case 't':
+			if equalFoldASCII(word, "throw") {
+				return token.T_THROW
+			}
+			if equalFoldASCII(word, "trait") {
+				return token.T_TRAIT
+			}
+		case 'u':
+			if equalFoldASCII(word, "unset") {
+				return token.T_UNSET
+			}
+		case 'w':
+			if equalFoldASCII(word, "while") {
+				return token.T_WHILE
+			}
+		case 'y':
+			if equalFoldASCII(word, "yield") {
+				return token.T_YIELD
+			}
+		}
+	case 6:
+		switch word[0] | 0x20 {
+		case 'e':
+			if equalFoldASCII(word, "elseif") {
+				return token.T_ELSEIF
+			}
+			if equalFoldASCII(word, "endfor") {
+				return token.T_ENDFOR
+			}
+		case 'g':
+			if equalFoldASCII(word, "global") {
+				return token.T_GLOBAL
+			}
+		case 'p':
+			if equalFoldASCII(word, "public") {
+				if lex.consumeSetVisibility() {
+					return token.T_PUBLIC_SET
+				}
+				return token.T_PUBLIC
+			}
+		case 'r':
+			if equalFoldASCII(word, "return") {
+				return token.T_RETURN
+			}
+		case 's':
+			if equalFoldASCII(word, "static") {
+				return token.T_STATIC
+			}
+			if equalFoldASCII(word, "switch") {
+				return token.T_SWITCH
+			}
+		}
+	case 7:
+		if word[0] == '_' {
+			if equalFoldASCII(word, "__dir__") {
+				return token.T_DIR
+			}
+			return token.T_STRING
+		}
+		switch word[0] | 0x20 {
+		case 'd':
+			if equalFoldASCII(word, "declare") {
+				return token.T_DECLARE
+			}
+			if equalFoldASCII(word, "default") {
+				return token.T_DEFAULT
+			}
+		case 'e':
+			if equalFoldASCII(word, "extends") {
+				return token.T_EXTENDS
+			}
+		case 'f':
+			if equalFoldASCII(word, "finally") {
+				return token.T_FINALLY
+			}
+			if equalFoldASCII(word, "foreach") {
+				return token.T_FOREACH
+			}
+		case 'i':
+			if equalFoldASCII(word, "include") {
+				return token.T_INCLUDE
+			}
+		case 'p':
+			if equalFoldASCII(word, "private") {
+				if lex.consumeSetVisibility() {
+					return token.T_PRIVATE_SET
+				}
+				return token.T_PRIVATE
+			}
+		case 'r':
+			if equalFoldASCII(word, "require") {
+				return token.T_REQUIRE
+			}
+		}
+	case 8:
+		if word[0] == '_' {
+			if equalFoldASCII(word, "__file__") {
+				return token.T_FILE
+			}
+			if equalFoldASCII(word, "__line__") {
+				return token.T_LINE
+			}
+			return token.T_STRING
+		}
+		switch word[0] | 0x20 {
+		case 'a':
+			if equalFoldASCII(word, "abstract") {
+				return token.T_ABSTRACT
+			}
+		case 'c':
+			if equalFoldASCII(word, "callable") {
+				return token.T_CALLABLE
+			}
+			if equalFoldASCII(word, "continue") {
+				return token.T_CONTINUE
+			}
+		case 'e':
+			if equalFoldASCII(word, "endwhile") {
+				return token.T_ENDWHILE
+			}
+		case 'f':
+			if equalFoldASCII(word, "function") {
+				return token.T_FUNCTION
+			}
+		case 'r':
+			if equalFoldASCII(word, "readonly") {
+				if lex.versionAtLeast(8, 0) {
+					return token.T_READONLY
+				}
+				return token.T_STRING
+			}
+		}
+	case 9:
+		if word[0] == '_' {
+			if equalFoldASCII(word, "__class__") {
+				return token.T_CLASS_C
+			}
+			if equalFoldASCII(word, "__trait__") {
+				return token.T_TRAIT_C
+			}
+			return token.T_STRING
+		}
+		switch word[0] | 0x20 {
+		case 'c':
+			if equalFoldASCII(word, "cfunction") {
+				return token.T_FUNCTION
+			}
+		case 'e':
+			if equalFoldASCII(word, "endswitch") {
+				return token.T_ENDSWITCH
+			}
+		case 'i':
+			if equalFoldASCII(word, "interface") {
+				return token.T_INTERFACE
+			}
+			if equalFoldASCII(word, "insteadof") {
+				return token.T_INSTEADOF
+			}
+		case 'n':
+			if equalFoldASCII(word, "namespace") {
+				return token.T_NAMESPACE
+			}
+		case 'p':
+			if equalFoldASCII(word, "protected") {
+				if lex.consumeSetVisibility() {
+					return token.T_PROTECTED_SET
+				}
+				return token.T_PROTECTED
+			}
+		}
+	case 10:
+		if word[0] == '_' {
+			if equalFoldASCII(word, "__method__") {
+				return token.T_METHOD_C
+			}
+			return token.T_STRING
+		}
+		switch word[0] | 0x20 {
+		case 'e':
+			if equalFoldASCII(word, "enddeclare") {
+				return token.T_ENDDECLARE
+			}
+			if equalFoldASCII(word, "endforeach") {
+				return token.T_ENDFOREACH
+			}
+		case 'i':
+			if equalFoldASCII(word, "instanceof") {
+				return token.T_INSTANCEOF
+			}
+			if equalFoldASCII(word, "implements") {
+				return token.T_IMPLEMENTS
+			}
+		}
+	case 12:
+		if word[0] == '_' {
+			if equalFoldASCII(word, "__function__") {
+				return token.T_FUNC_C
+			}
+			return token.T_STRING
+		}
+		switch word[0] | 0x20 {
+		case 'i':
+			if equalFoldASCII(word, "include_once") {
+				return token.T_INCLUDE_ONCE
+			}
+		case 'r':
+			if equalFoldASCII(word, "require_once") {
+				return token.T_REQUIRE_ONCE
+			}
+		}
+	case 13:
+		if word[0] == '_' && equalFoldASCII(word, "__namespace__") {
+			return token.T_NS_C
+		}
+	case 15:
+		if word[0] == '_' && equalFoldASCII(word, "__halt_compiler") {
+			return token.T_HALT_COMPILER
+		}
 	}
 	return token.T_STRING
 }
@@ -107,21 +462,36 @@ func (lex *Lexer) consumeSetVisibility() bool {
 // or set() stay ordinary braces. te is one past the brace.
 func (lex *Lexer) looksLikePropertyHookBlock() bool {
 	i := lex.skipHookTrivia(lex.te)
-	for {
+	if i >= lex.pe {
+		return false
+	}
+	// Quick reject: a hook block must begin with an attribute, "&", "final",
+	// "get", or "set". Almost every ordinary block starts with "$", "public",
+	// "private", "return", "if", etc.
+	switch lex.data[i] {
+	case '#', '&', 'f', 'F', 'g', 'G', 's', 'S':
+	default:
+		return false
+	}
+	for i < lex.pe && lex.data[i] == '#' {
 		next := lex.skipHookAttribute(i)
 		if next == i {
 			break
 		}
 		i = lex.skipHookTrivia(next)
 	}
-	if lex.hasHookWord(i, "final") {
-		i = lex.skipHookTrivia(i + len("final"))
+	if start, end := lex.hookWordSpan(i); end-start == 5 && equalFoldASCII(lex.data[start:end], "final") {
+		i = lex.skipHookTrivia(end)
 	}
 	if i < lex.pe && lex.data[i] == '&' {
 		i = lex.skipHookTrivia(i + 1)
 	}
-	word, next := lex.hookWord(i)
-	if word != "get" && word != "set" {
+	start, next := lex.hookWordSpan(i)
+	if next-start != 3 {
+		return false
+	}
+	word := lex.data[start:next]
+	if !equalFoldASCII(word, "get") && !equalFoldASCII(word, "set") {
 		return false
 	}
 	next = lex.skipHookTrivia(next)
@@ -133,7 +503,8 @@ func (lex *Lexer) looksLikePropertyHookBlock() bool {
 		return false
 	}
 	after = lex.skipHookTrivia(after)
-	return lex.hasHookPrefix(after, "=>") || (after < lex.pe && lex.data[after] == '{')
+	return (after+1 < lex.pe && lex.data[after] == '=' && lex.data[after+1] == '>') ||
+		(after < lex.pe && lex.data[after] == '{')
 }
 
 func (lex *Lexer) skipHookTrivia(i int) int {
@@ -243,36 +614,16 @@ func (lex *Lexer) skipHookParens(i int) int {
 	return i
 }
 
-func (lex *Lexer) hookWord(i int) (string, int) {
+func (lex *Lexer) hookWordSpan(i int) (int, int) {
 	if i >= lex.pe || !isHookIdentStart(lex.data[i]) {
-		return "", i
+		return i, i
 	}
 	start := i
 	i++
 	for i < lex.pe && isHookIdentPart(lex.data[i]) {
 		i++
 	}
-	word := lex.data[start:i]
-	lower := make([]byte, len(word))
-	for n, c := range word {
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
-		}
-		lower[n] = c
-	}
-	return string(lower), i
-}
-
-func (lex *Lexer) hasHookWord(i int, word string) bool {
-	got, next := lex.hookWord(i)
-	return got == word && (next >= lex.pe || !isHookIdentPart(lex.data[next]))
-}
-
-func (lex *Lexer) hasHookPrefix(i int, prefix string) bool {
-	if i+len(prefix) > lex.pe {
-		return false
-	}
-	return string(lex.data[i:i+len(prefix)]) == prefix
+	return start, i
 }
 
 func isHookIdentStart(c byte) bool {
@@ -299,7 +650,7 @@ func equalFoldASCII(value []byte, word string) bool {
 	return true
 }
 
-var keywordsByLen = map[int][]keyword{
+var keywordsByLen = [16][]keyword{
 	2: {
 		{"as", token.T_AS, false, 0, 0},
 		{"do", token.T_DO, false, 0, 0},

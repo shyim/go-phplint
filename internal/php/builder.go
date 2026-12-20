@@ -16,75 +16,24 @@ import (
 type Builder struct {
 	Pos    *posbuilder.Builder
 	Parser *Parser
+	arena  *Arena
 }
 
 // NewBuilder creates a new Builder.
 func NewBuilder(pos *posbuilder.Builder, parser *Parser) *Builder {
+	arena := &Arena{}
+	arena.init()
 	return &Builder{
 		Pos:    pos,
 		Parser: parser,
+		arena:  arena,
 	}
-}
-
-// NewEmptySeparatedList creates a new empty list.
-// Used for places where a delimited list is used.
-func (b *Builder) NewEmptySeparatedList() *ParserSeparatedList {
-	return &ParserSeparatedList{}
-}
-
-// NewSeparatedList creates a new single-element list.
-// Used for places where a delimited list is used.
-func (b *Builder) NewSeparatedList(node ast.Vertex) *ParserSeparatedList {
-	return &ParserSeparatedList{Items: []ast.Vertex{node}}
-}
-
-// NewSeparatedListWithTwoElements creates a new two-element list.
-// Used for places where a delimited list is used.
-func (b *Builder) NewSeparatedListWithTwoElements(node1 ast.Vertex, tkn *token.Token, node2 ast.Vertex) *ParserSeparatedList {
-	return &ParserSeparatedList{
-		Items:         []ast.Vertex{node1, node2},
-		SeparatorTkns: []*token.Token{tkn},
-	}
-}
-
-func (b *Builder) NewNonEmptySeparatedList(nodes []ast.Vertex, tkns []*token.Token) *ParserSeparatedList {
-	return &ParserSeparatedList{
-		Items:         nodes,
-		SeparatorTkns: tkns,
-	}
-}
-
-// AppendToSeparatedList inserts a new node and/or token into the list.
-func (b *Builder) AppendToSeparatedList(list ast.Vertex, tkn *token.Token, node ast.Vertex) *ParserSeparatedList {
-	sepList := list.(*ParserSeparatedList)
-	if node != nil {
-		sepList.Items = append(sepList.Items, node)
-	}
-	if tkn != nil {
-		sepList.SeparatorTkns = append(sepList.SeparatorTkns, tkn)
-	}
-
-	return sepList
-}
-
-func (b *Builder) SeparatedListItems(list ast.Vertex) (items []ast.Vertex, sepTkns []*token.Token) {
-	if list == nil {
-		return nil, nil
-	}
-
-	paramsList, ok := list.(*ParserSeparatedList)
-	if !ok {
-		return nil, nil
-	}
-
-	return paramsList.Items, paramsList.SeparatorTkns
 }
 
 // namespace\Foo
 func (b *Builder) parseNameRelativeToken(t *token.Token) *ast.NameRelative {
-	n := &ast.NameRelative{
-		Position: b.Pos.NewTokenPosition(t),
-	}
+	n := b.arena.namesRel.get()
+	n.Position = b.Pos.NewTokenPosition(t)
 	s := t.Position.StartPos
 	v := t.Value
 
@@ -126,7 +75,7 @@ func (b *Builder) parseNameRelativeToken(t *token.Token) *ast.NameRelative {
 	// parts
 
 	for {
-		i := bytes.Index(v, []byte("\\"))
+		i := bytes.IndexByte(v, '\\')
 		if i < 0 {
 			break
 		}
@@ -193,9 +142,8 @@ func (b *Builder) parseNameRelativeToken(t *token.Token) *ast.NameRelative {
 
 // \Foo\Boo
 func (b *Builder) parseNameFullyQualifiedToken(t *token.Token) *ast.NameFullyQualified {
-	n := &ast.NameFullyQualified{
-		Position: b.Pos.NewTokenPosition(t),
-	}
+	n := b.arena.namesFQ.get()
+	n.Position = b.Pos.NewTokenPosition(t)
 	s := t.Position.StartPos
 	v := t.Value
 
@@ -220,7 +168,7 @@ func (b *Builder) parseNameFullyQualifiedToken(t *token.Token) *ast.NameFullyQua
 	// parts
 
 	for {
-		i := bytes.Index(v, []byte("\\"))
+		i := bytes.IndexByte(v, '\\')
 		if i < 0 {
 			break
 		}
@@ -287,14 +235,13 @@ func (b *Builder) parseNameFullyQualifiedToken(t *token.Token) *ast.NameFullyQua
 
 // Foo\Boo
 func (b *Builder) parseNameToken(t *token.Token) *ast.NameRelative {
-	n := &ast.NameRelative{
-		Position: b.Pos.NewTokenPosition(t),
-	}
+	n := b.arena.namesRel.get()
+	n.Position = b.Pos.NewTokenPosition(t)
 	s := t.Position.StartPos
 	sc := t.Position.StartCol
 	v := t.Value
 
-	if bytes.HasPrefix(bytes.ToLower(v), []byte("namespace")) {
+	if len(v) >= 9 && equalFoldASCII(v[:9], "namespace") {
 		p1 := b.Parser.Lexer.positionPool.Get()
 		p1.StartLine = t.Position.StartLine
 		p1.EndLine = t.Position.EndLine
@@ -314,7 +261,7 @@ func (b *Builder) parseNameToken(t *token.Token) *ast.NameRelative {
 		v = v[9:]
 	}
 
-	if bytes.HasPrefix(bytes.ToLower(v), []byte("\\")) {
+	if len(v) >= 1 && v[0] == '\\' {
 		p1 := b.Parser.Lexer.positionPool.Get()
 		p1.StartLine = t.Position.StartLine
 		p1.EndLine = t.Position.EndLine
@@ -335,7 +282,7 @@ func (b *Builder) parseNameToken(t *token.Token) *ast.NameRelative {
 	}
 
 	for {
-		i := bytes.Index(v, []byte("\\"))
+		i := bytes.IndexByte(v, '\\')
 		if i < 0 {
 			break
 		}
@@ -423,12 +370,12 @@ func (b *Builder) NewBracket(
 	Expr ast.Vertex,
 	CloseParenthesisTkn *token.Token,
 ) *ast.ExprBrackets {
-	return &ast.ExprBrackets{
-		Position:            b.Pos.NewTokensPosition(OpenParenthesisTkn, CloseParenthesisTkn),
-		OpenParenthesisTkn:  OpenParenthesisTkn,
-		Expr:                Expr,
-		CloseParenthesisTkn: CloseParenthesisTkn,
-	}
+	n := b.arena.brackets.get()
+	n.Position = b.Pos.NewTokensPosition(OpenParenthesisTkn, CloseParenthesisTkn)
+	n.OpenParenthesisTkn = OpenParenthesisTkn
+	n.Expr = Expr
+	n.CloseParenthesisTkn = CloseParenthesisTkn
+	return n
 }
 
 func (b *Builder) NewExpressionStmt(
@@ -438,19 +385,27 @@ func (b *Builder) NewExpressionStmt(
 	if throwExpr, ok := Expr.(*ast.ExprThrow); ok {
 		// For backwards-compatibility reasons, convert throw in statement position into
 		// StmtThrow rather than StmtExpression(ExprThrow).
-		return &ast.StmtThrow{
-			Position:     b.Pos.NewTokensPosition(throwExpr.ThrowTkn, SemiColonTkn),
-			ThrowTkn:     throwExpr.ThrowTkn,
-			Expr:         throwExpr.Expr,
-			SemiColonTkn: SemiColonTkn,
-		}
+		n := b.arena.stmtThrows.get()
+		n.Position = b.Pos.NewTokensPosition(throwExpr.ThrowTkn, SemiColonTkn)
+		n.ThrowTkn = throwExpr.ThrowTkn
+		n.Expr = throwExpr.Expr
+		n.SemiColonTkn = SemiColonTkn
+		return n
 	}
 
-	return &ast.StmtExpression{
-		Position:     b.Pos.NewNodeTokenPosition(Expr, SemiColonTkn),
-		Expr:         Expr,
-		SemiColonTkn: SemiColonTkn,
-	}
+	n := b.arena.exprStmts.get()
+	n.Position = b.Pos.NewNodeTokenPosition(Expr, SemiColonTkn)
+	n.Expr = Expr
+	n.SemiColonTkn = SemiColonTkn
+	return n
+}
+
+func (b *Builder) newIdent(tkn *token.Token) *ast.Identifier {
+	id := b.arena.identifiers.get()
+	id.Position = b.Pos.NewTokenPosition(tkn)
+	id.IdentifierTkn = tkn
+	id.Value = tkn.Value
+	return id
 }
 
 func (b *Builder) NewIdentifier(
@@ -459,61 +414,258 @@ func (b *Builder) NewIdentifier(
 	if IdentifierTkn == nil {
 		return nil
 	}
+	return b.newIdent(IdentifierTkn)
+}
 
-	return &ast.Identifier{
-		Position:      b.Pos.NewTokenPosition(IdentifierTkn),
-		IdentifierTkn: IdentifierTkn,
-		Value:         IdentifierTkn.Value,
+func (b *Builder) NewSimpleVariable(VarTkn *token.Token) *ast.ExprVariable {
+	pos := b.Pos.NewTokenPosition(VarTkn)
+	id := b.arena.identifiers.get()
+	id.Position = pos
+	id.IdentifierTkn = VarTkn
+	id.Value = VarTkn.Value
+
+	v := b.arena.variables.get()
+	v.Position = pos
+	v.Name = id
+	return v
+}
+
+func (b *Builder) NewReturnStmt(ReturnTkn *token.Token, Expr ast.Vertex, SemiColonTkn *token.Token) *ast.StmtReturn {
+	n := b.arena.returns.get()
+	n.Position = b.Pos.NewTokensPosition(ReturnTkn, SemiColonTkn)
+	n.ReturnTkn = ReturnTkn
+	n.Expr = Expr
+	n.SemiColonTkn = SemiColonTkn
+	return n
+}
+
+func (b *Builder) NewStmtList(Open *token.Token, Stmts []ast.Vertex, Close *token.Token) *ast.StmtStmtList {
+	n := b.arena.stmtLists.get()
+	n.Position = b.Pos.NewTokensPosition(Open, Close)
+	n.OpenCurlyBracketTkn = Open
+	n.Stmts = Stmts
+	n.CloseCurlyBracketTkn = Close
+	return n
+}
+
+func (b *Builder) NewAssign(Var ast.Vertex, EqualTkn *token.Token, Expr ast.Vertex) *ast.ExprAssign {
+	n := b.arena.assigns.get()
+	n.Position = b.Pos.NewNodesPosition(Var, Expr)
+	n.Var = Var
+	n.EqualTkn = EqualTkn
+	n.Expr = Expr
+	return n
+}
+
+func (b *Builder) NewScalarString(tkn *token.Token) *ast.ScalarString {
+	n := b.arena.scalarStrings.get()
+	n.Position = b.Pos.NewTokenPosition(tkn)
+	n.StringTkn = tkn
+	n.Value = tkn.Value
+	return n
+}
+
+func (b *Builder) NewScalarLnumber(tkn *token.Token) *ast.ScalarLnumber {
+	n := b.arena.scalarLnumbers.get()
+	n.Position = b.Pos.NewTokenPosition(tkn)
+	n.NumberTkn = tkn
+	n.Value = tkn.Value
+	return n
+}
+
+func (b *Builder) NewScalarDnumber(tkn *token.Token) *ast.ScalarDnumber {
+	n := b.arena.scalarDnumbers.get()
+	n.Position = b.Pos.NewTokenPosition(tkn)
+	n.NumberTkn = tkn
+	n.Value = tkn.Value
+	return n
+}
+
+func (b *Builder) NewClassConstFetchIdent(Class ast.Vertex, DoubleColonTkn, IdentTkn *token.Token) *ast.ExprClassConstFetch {
+	n := b.arena.classConstFetches.get()
+	n.Position = b.Pos.NewNodeTokenPosition(Class, IdentTkn)
+	n.Class = Class
+	n.DoubleColonTkn = DoubleColonTkn
+	n.Const = b.newIdent(IdentTkn)
+	return n
+}
+
+func (b *Builder) NewArrayDimFetch(Var ast.Vertex, Open *token.Token, Dim ast.Vertex, Close *token.Token) *ast.ExprArrayDimFetch {
+	n := b.arena.dimFetches.get()
+	n.Position = b.Pos.NewNodeTokenPosition(Var, Close)
+	n.Var = Var
+	n.OpenBracketTkn = Open
+	n.Dim = Dim
+	n.CloseBracketTkn = Close
+	return n
+}
+
+func (b *Builder) NewFunctionCall(Fn ast.Vertex, args *delimited) *ast.ExprFunctionCall {
+	n := b.arena.funcCalls.get()
+	n.Position = b.Pos.NewNodeTokenPosition(Fn, args.getClose())
+	n.Function = Fn
+	n.OpenParenthesisTkn = args.getOpen()
+	n.Args = args.getItems()
+	n.SeparatorTkns = args.getSeps()
+	n.EllipsisTkn = args.getExtra()
+	n.CloseParenthesisTkn = args.getClose()
+	return n
+}
+
+func (b *Builder) NewStaticCall(Class ast.Vertex, DoubleColonTkn *token.Token, Call ast.Vertex, args *delimited) *ast.ExprStaticCall {
+	n := b.arena.staticCalls.get()
+	n.Position = b.Pos.NewNodeTokenPosition(Class, args.getClose())
+	n.Class = Class
+	n.DoubleColonTkn = DoubleColonTkn
+	n.Call = Call
+	n.OpenParenthesisTkn = args.getOpen()
+	n.Args = args.getItems()
+	n.SeparatorTkns = args.getSeps()
+	n.EllipsisTkn = args.getExtra()
+	n.CloseParenthesisTkn = args.getClose()
+	if brackets, ok := Call.(*ParserBrackets); ok {
+		n.OpenCurlyBracketTkn = brackets.OpenBracketTkn
+		n.Call = brackets.Child
+		n.CloseCurlyBracketTkn = brackets.CloseBracketTkn
 	}
+	return n
+}
+
+func (b *Builder) NewArray(ArrayTkn, Open *token.Token, list *delimited, Close *token.Token) *ast.ExprArray {
+	n := b.arena.arrays.get()
+	if ArrayTkn != nil {
+		n.Position = b.Pos.NewTokensPosition(ArrayTkn, Close)
+		n.ArrayTkn = ArrayTkn
+	} else {
+		n.Position = b.Pos.NewTokensPosition(Open, Close)
+	}
+	n.OpenBracketTkn = Open
+	n.Items = list.getItems()
+	n.SeparatorTkns = list.getSeps()
+	n.CloseBracketTkn = Close
+	return n
+}
+
+func (b *Builder) NewEmptyArrayItem() *ast.ExprArrayItem {
+	return b.arena.arrayItems.get()
+}
+
+func (b *Builder) NewArrayItemVal(Val ast.Vertex) *ast.ExprArrayItem {
+	n := b.arena.arrayItems.get()
+	n.Position = b.Pos.NewNodePosition(Val)
+	n.Val = Val
+	return n
+}
+
+func (b *Builder) NewArrayItemKeyVal(Key ast.Vertex, Arrow *token.Token, Val ast.Vertex) *ast.ExprArrayItem {
+	n := b.arena.arrayItems.get()
+	n.Position = b.Pos.NewNodesPosition(Key, Val)
+	n.Key = Key
+	n.DoubleArrowTkn = Arrow
+	n.Val = Val
+	return n
+}
+
+func (b *Builder) NewNew(NewTkn *token.Token, Class ast.Vertex, args *delimited) *ast.ExprNew {
+	n := b.arena.news.get()
+	n.NewTkn = NewTkn
+	n.Class = Class
+	if args != nil && args.open != nil {
+		n.Position = b.Pos.NewTokensPosition(NewTkn, args.close)
+		n.OpenParenthesisTkn = args.open
+		n.Args = args.items
+		n.SeparatorTkns = args.seps
+		n.EllipsisTkn = args.extra
+		n.CloseParenthesisTkn = args.close
+	} else {
+		n.Position = b.Pos.NewTokenNodePosition(NewTkn, Class)
+	}
+	return n
+}
+
+func (b *Builder) NewProperty(VarTkn, EqualTkn *token.Token, Expr ast.Vertex) *ast.StmtProperty {
+	n := b.arena.props.get()
+	if Expr != nil {
+		n.Position = b.Pos.NewTokenNodePosition(VarTkn, Expr)
+	} else {
+		n.Position = b.Pos.NewTokenPosition(VarTkn)
+	}
+	n.Var = b.NewSimpleVariable(VarTkn)
+	n.EqualTkn = EqualTkn
+	n.Expr = Expr
+	return n
+}
+
+func (b *Builder) NewConstant(NameTkn, EqualTkn *token.Token, Expr ast.Vertex) *ast.StmtConstant {
+	n := b.arena.constants.get()
+	n.Position = b.Pos.NewTokenNodePosition(NameTkn, Expr)
+	n.Name = b.newIdent(NameTkn)
+	n.EqualTkn = EqualTkn
+	n.Expr = Expr
+	return n
+}
+
+func (b *Builder) NewBinaryIdentical(Left ast.Vertex, OpTkn *token.Token, Right ast.Vertex) *ast.ExprBinaryIdentical {
+	n := b.arena.binIdenticals.get()
+	n.Position = b.Pos.NewNodesPosition(Left, Right)
+	n.Left = Left
+	n.OpTkn = OpTkn
+	n.Right = Right
+	return n
+}
+
+func (b *Builder) NewBinaryConcat(Left ast.Vertex, OpTkn *token.Token, Right ast.Vertex) *ast.ExprBinaryConcat {
+	n := b.arena.binConcats.get()
+	n.Position = b.Pos.NewNodesPosition(Left, Right)
+	n.Left = Left
+	n.OpTkn = OpTkn
+	n.Right = Right
+	return n
 }
 
 func (b *Builder) NewName(
 	NameTkn *token.Token,
 ) *ast.Name {
+	n := b.arena.names.get()
+	pos := b.Pos.NewTokenPosition(NameTkn)
+	n.Position = pos
 	if !b.Parser.fidelity {
-		return &ast.Name{
-			Position: b.Pos.NewTokenPosition(NameTkn),
-			Value:    NameTkn.Value,
-		}
+		n.Value = NameTkn.Value
+		return n
 	}
-	return &ast.Name{
-		Position: b.Pos.NewTokenPosition(NameTkn),
-		Parts: []ast.Vertex{
-			&ast.NamePart{
-				Position:  b.Pos.NewTokenPosition(NameTkn),
-				StringTkn: NameTkn,
-				Value:     NameTkn.Value,
-			},
+	n.Parts = []ast.Vertex{
+		&ast.NamePart{
+			Position:  pos,
+			StringTkn: NameTkn,
+			Value:     NameTkn.Value,
 		},
 	}
+	return n
 }
 
 func (b *Builder) NewNameQualified(
 	NameTkn *token.Token,
 ) *ast.Name {
+	n := b.arena.names.get()
+	n.Position = b.Pos.NewTokenPosition(NameTkn)
 	if !b.Parser.fidelity {
-		return &ast.Name{
-			Position: b.Pos.NewTokenPosition(NameTkn),
-			Value:    NameTkn.Value,
-		}
+		n.Value = NameTkn.Value
+		return n
 	}
 	name := b.parseNameToken(NameTkn)
-
-	return &ast.Name{
-		Position:      b.Pos.NewTokenPosition(NameTkn),
-		Parts:         name.Parts,
-		SeparatorTkns: name.SeparatorTkns,
-	}
+	n.Parts = name.Parts
+	n.SeparatorTkns = name.SeparatorTkns
+	return n
 }
 
 func (b *Builder) NewNameFullyQualified(
 	NameTkn *token.Token,
 ) *ast.NameFullyQualified {
 	if !b.Parser.fidelity {
-		return &ast.NameFullyQualified{
-			Position: b.Pos.NewTokenPosition(NameTkn),
-			Value:    NameTkn.Value,
-		}
+		n := b.arena.namesFQ.get()
+		n.Position = b.Pos.NewTokenPosition(NameTkn)
+		n.Value = NameTkn.Value
+		return n
 	}
 	return b.parseNameFullyQualifiedToken(NameTkn)
 }
@@ -522,10 +674,10 @@ func (b *Builder) NewNameRelative(
 	NameTkn *token.Token,
 ) *ast.NameRelative {
 	if !b.Parser.fidelity {
-		return &ast.NameRelative{
-			Position: b.Pos.NewTokenPosition(NameTkn),
-			Value:    NameTkn.Value,
-		}
+		n := b.arena.namesRel.get()
+		n.Position = b.Pos.NewTokenPosition(NameTkn)
+		n.Value = NameTkn.Value
+		return n
 	}
 	return b.parseNameRelativeToken(NameTkn)
 }
@@ -543,29 +695,28 @@ func (b *Builder) NewNamePart(
 func (b *Builder) NewConstFetch(
 	Name ast.Vertex,
 ) *ast.ExprConstFetch {
-	return &ast.ExprConstFetch{
-		Position: b.Pos.NewNodePosition(Name),
-		Const:    Name,
-	}
+	n := b.arena.constFetches.get()
+	n.Position = b.Pos.NewNodePosition(Name)
+	n.Const = Name
+	return n
 }
 
 func (b *Builder) NewMethodCall(
 	Expr ast.Vertex,
 	ObjectOperatorTkn *token.Token,
 	PropertyName ast.Vertex,
-	args delimited,
+	args *delimited,
 ) *ast.ExprMethodCall {
-	methodCall := &ast.ExprMethodCall{
-		Position:            b.Pos.NewNodeTokenPosition(Expr, args.close),
-		Var:                 Expr,
-		ObjectOperatorTkn:   ObjectOperatorTkn,
-		Method:              PropertyName,
-		OpenParenthesisTkn:  args.open,
-		Args:                args.items,
-		SeparatorTkns:       args.seps,
-		EllipsisTkn:         args.extra,
-		CloseParenthesisTkn: args.close,
-	}
+	methodCall := b.arena.methodCalls.get()
+	methodCall.Position = b.Pos.NewNodeTokenPosition(Expr, args.getClose())
+	methodCall.Var = Expr
+	methodCall.ObjectOperatorTkn = ObjectOperatorTkn
+	methodCall.Method = PropertyName
+	methodCall.OpenParenthesisTkn = args.getOpen()
+	methodCall.Args = args.getItems()
+	methodCall.SeparatorTkns = args.getSeps()
+	methodCall.EllipsisTkn = args.getExtra()
+	methodCall.CloseParenthesisTkn = args.getClose()
 
 	if brackets, ok := PropertyName.(*ParserBrackets); ok {
 		methodCall.OpenCurlyBracketTkn = brackets.OpenBracketTkn
@@ -580,19 +731,18 @@ func (b *Builder) NewNullsafeMethodCall(
 	Expr ast.Vertex,
 	ObjectOperatorTkn *token.Token,
 	PropertyName ast.Vertex,
-	args delimited,
+	args *delimited,
 ) *ast.ExprNullsafeMethodCall {
-	methodCall := &ast.ExprNullsafeMethodCall{
-		Position:            b.Pos.NewNodeTokenPosition(Expr, args.close),
-		Var:                 Expr,
-		ObjectOperatorTkn:   ObjectOperatorTkn,
-		Method:              PropertyName,
-		OpenParenthesisTkn:  args.open,
-		Args:                args.items,
-		SeparatorTkns:       args.seps,
-		EllipsisTkn:         args.extra,
-		CloseParenthesisTkn: args.close,
-	}
+	methodCall := b.arena.nullsafeMethCalls.get()
+	methodCall.Position = b.Pos.NewNodeTokenPosition(Expr, args.getClose())
+	methodCall.Var = Expr
+	methodCall.ObjectOperatorTkn = ObjectOperatorTkn
+	methodCall.Method = PropertyName
+	methodCall.OpenParenthesisTkn = args.getOpen()
+	methodCall.Args = args.getItems()
+	methodCall.SeparatorTkns = args.getSeps()
+	methodCall.EllipsisTkn = args.getExtra()
+	methodCall.CloseParenthesisTkn = args.getClose()
 
 	if brackets, ok := PropertyName.(*ParserBrackets); ok {
 		methodCall.OpenCurlyBracketTkn = brackets.OpenBracketTkn
@@ -608,12 +758,11 @@ func (b *Builder) NewPropertyFetch(
 	ObjectOperatorTkn *token.Token,
 	PropertyName ast.Vertex,
 ) *ast.ExprPropertyFetch {
-	propertyFetch := &ast.ExprPropertyFetch{
-		Position:          b.Pos.NewNodesPosition(Expr, PropertyName),
-		Var:               Expr,
-		ObjectOperatorTkn: ObjectOperatorTkn,
-		Prop:              PropertyName,
-	}
+	propertyFetch := b.arena.propFetches.get()
+	propertyFetch.Position = b.Pos.NewNodesPosition(Expr, PropertyName)
+	propertyFetch.Var = Expr
+	propertyFetch.ObjectOperatorTkn = ObjectOperatorTkn
+	propertyFetch.Prop = PropertyName
 
 	if brackets, ok := PropertyName.(*ParserBrackets); ok {
 		propertyFetch.OpenCurlyBracketTkn = brackets.OpenBracketTkn
@@ -629,23 +778,12 @@ func (b *Builder) NewPropertyFetchFromTokens(
 	ObjectOperatorTkn *token.Token,
 	StringTkn *token.Token,
 ) *ast.ExprPropertyFetch {
-	return &ast.ExprPropertyFetch{
-		Position: b.Pos.NewTokensPosition(VariableTkn, StringTkn),
-		Var: &ast.ExprVariable{
-			Position: b.Pos.NewTokenPosition(VariableTkn),
-			Name: &ast.Identifier{
-				Position:      b.Pos.NewTokenPosition(VariableTkn),
-				IdentifierTkn: VariableTkn,
-				Value:         VariableTkn.Value,
-			},
-		},
-		ObjectOperatorTkn: ObjectOperatorTkn,
-		Prop: &ast.Identifier{
-			Position:      b.Pos.NewTokenPosition(StringTkn),
-			IdentifierTkn: StringTkn,
-			Value:         StringTkn.Value,
-		},
-	}
+	propertyFetch := b.arena.propFetches.get()
+	propertyFetch.Position = b.Pos.NewTokensPosition(VariableTkn, StringTkn)
+	propertyFetch.Var = b.NewSimpleVariable(VariableTkn)
+	propertyFetch.ObjectOperatorTkn = ObjectOperatorTkn
+	propertyFetch.Prop = b.newIdent(StringTkn)
+	return propertyFetch
 }
 
 func (b *Builder) NewNullsafePropertyFetch(
@@ -675,42 +813,31 @@ func (b *Builder) NewNullsafePropertyFetchFromTokens(
 	StringTkn *token.Token,
 ) *ast.ExprNullsafePropertyFetch {
 	return &ast.ExprNullsafePropertyFetch{
-		Position: b.Pos.NewTokensPosition(VariableTkn, StringTkn),
-		Var: &ast.ExprVariable{
-			Position: b.Pos.NewTokenPosition(VariableTkn),
-			Name: &ast.Identifier{
-				Position:      b.Pos.NewTokenPosition(VariableTkn),
-				IdentifierTkn: VariableTkn,
-				Value:         VariableTkn.Value,
-			},
-		},
+		Position:          b.Pos.NewTokensPosition(VariableTkn, StringTkn),
+		Var:               b.NewSimpleVariable(VariableTkn),
 		ObjectOperatorTkn: ObjectOperatorTkn,
-		Prop: &ast.Identifier{
-			Position:      b.Pos.NewTokenPosition(StringTkn),
-			IdentifierTkn: StringTkn,
-			Value:         StringTkn.Value,
-		},
+		Prop:              b.newIdent(StringTkn),
 	}
 }
 
 func (b *Builder) NewArgument(
 	Expr ast.Vertex,
 ) *ast.Argument {
-	return &ast.Argument{
-		Position: b.Pos.NewNodePosition(Expr),
-		Expr:     Expr,
-	}
+	n := b.arena.arguments.get()
+	n.Position = b.Pos.NewNodePosition(Expr)
+	n.Expr = Expr
+	return n
 }
 
 func (b *Builder) NewVariadicArgument(
 	VariadicTkn *token.Token,
 	Expr ast.Vertex,
 ) *ast.Argument {
-	return &ast.Argument{
-		Position:    b.Pos.NewTokenNodePosition(VariadicTkn, Expr),
-		VariadicTkn: VariadicTkn,
-		Expr:        Expr,
-	}
+	n := b.arena.arguments.get()
+	n.Position = b.Pos.NewTokenNodePosition(VariadicTkn, Expr)
+	n.VariadicTkn = VariadicTkn
+	n.Expr = Expr
+	return n
 }
 
 func (b *Builder) NewNamedArgument(
@@ -718,16 +845,12 @@ func (b *Builder) NewNamedArgument(
 	ColonTkn *token.Token,
 	Expr ast.Vertex,
 ) *ast.Argument {
-	return &ast.Argument{
-		Position: b.Pos.NewTokenNodePosition(Name, Expr),
-		Name: &ast.Identifier{
-			Position:      Name.Position,
-			IdentifierTkn: Name,
-			Value:         Name.Value,
-		},
-		ColonTkn: ColonTkn,
-		Expr:     Expr,
-	}
+	n := b.arena.arguments.get()
+	n.Position = b.Pos.NewTokenNodePosition(Name, Expr)
+	n.Name = b.newIdent(Name)
+	n.ColonTkn = ColonTkn
+	n.Expr = Expr
+	return n
 }
 
 // NewPlaceholderArgument builds a PHP 8.6 partial function application
@@ -735,10 +858,10 @@ func (b *Builder) NewNamedArgument(
 func (b *Builder) NewPlaceholderArgument(
 	PlaceholderTkn *token.Token,
 ) *ast.Argument {
-	return &ast.Argument{
-		Position:       b.Pos.NewTokenPosition(PlaceholderTkn),
-		PlaceholderTkn: PlaceholderTkn,
-	}
+	n := b.arena.arguments.get()
+	n.Position = b.Pos.NewTokenPosition(PlaceholderTkn)
+	n.PlaceholderTkn = PlaceholderTkn
+	return n
 }
 
 // NewNamedPlaceholderArgument builds a named PHP 8.6 placeholder such as
@@ -748,16 +871,12 @@ func (b *Builder) NewNamedPlaceholderArgument(
 	ColonTkn *token.Token,
 	PlaceholderTkn *token.Token,
 ) *ast.Argument {
-	return &ast.Argument{
-		Position: b.Pos.NewTokensPosition(Name, PlaceholderTkn),
-		Name: &ast.Identifier{
-			Position:      Name.Position,
-			IdentifierTkn: Name,
-			Value:         Name.Value,
-		},
-		ColonTkn:       ColonTkn,
-		PlaceholderTkn: PlaceholderTkn,
-	}
+	n := b.arena.arguments.get()
+	n.Position = b.Pos.NewTokensPosition(Name, PlaceholderTkn)
+	n.Name = b.newIdent(Name)
+	n.ColonTkn = ColonTkn
+	n.PlaceholderTkn = PlaceholderTkn
+	return n
 }
 
 func (b *Builder) NewMatch(
@@ -766,122 +885,82 @@ func (b *Builder) NewMatch(
 	Expr ast.Vertex,
 	CloseParenthesisTkn *token.Token,
 	OpenCurlyBracketTkn *token.Token,
-	Cases ast.Vertex,
+	Cases *delimited,
 	CloseCurlyBracketTkn *token.Token,
 ) *ast.ExprMatch {
-	var arms []ast.Vertex
-	var sepTkns []*token.Token
-	if Cases != nil {
-		cases := Cases.(*ParserSeparatedList)
-		arms = cases.Items
-		sepTkns = cases.SeparatorTkns
-	}
-
-	return &ast.ExprMatch{
-		Position:             b.Pos.NewTokensPosition(MatchTkn, CloseCurlyBracketTkn),
-		MatchTkn:             MatchTkn,
-		OpenParenthesisTkn:   OpenParenthesisTkn,
-		Expr:                 Expr,
-		CloseParenthesisTkn:  CloseParenthesisTkn,
-		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
-		Arms:                 arms,
-		SeparatorTkns:        sepTkns,
-		CloseCurlyBracketTkn: CloseCurlyBracketTkn,
-	}
+	n := b.arena.matches.get()
+	n.Position = b.Pos.NewTokensPosition(MatchTkn, CloseCurlyBracketTkn)
+	n.MatchTkn = MatchTkn
+	n.OpenParenthesisTkn = OpenParenthesisTkn
+	n.Expr = Expr
+	n.CloseParenthesisTkn = CloseParenthesisTkn
+	n.OpenCurlyBracketTkn = OpenCurlyBracketTkn
+	n.Arms = Cases.getItems()
+	n.SeparatorTkns = Cases.getSeps()
+	n.CloseCurlyBracketTkn = CloseCurlyBracketTkn
+	return n
 }
 
 func (b *Builder) NewMatchArm(
 	DefaultTkn *token.Token,
 	DefaultCommaTkn *token.Token,
-	Exprs ast.Vertex,
+	Exprs *delimited,
 	DoubleArrowTkn *token.Token,
 	ReturnExpr ast.Vertex,
 ) *ast.MatchArm {
+	n := b.arena.matchArms.get()
+	items := Exprs.getItems()
 	// Default branch.
-	if Exprs == nil {
-		return &ast.MatchArm{
-			Position:        b.Pos.NewTokenNodePosition(DefaultTkn, ReturnExpr),
-			DefaultTkn:      DefaultTkn,
-			DefaultCommaTkn: DefaultCommaTkn,
-			DoubleArrowTkn:  DoubleArrowTkn,
-			ReturnExpr:      ReturnExpr,
-		}
+	if len(items) == 0 && DefaultTkn != nil {
+		n.Position = b.Pos.NewTokenNodePosition(DefaultTkn, ReturnExpr)
+		n.DefaultTkn = DefaultTkn
+		n.DefaultCommaTkn = DefaultCommaTkn
+		n.DoubleArrowTkn = DoubleArrowTkn
+		n.ReturnExpr = ReturnExpr
+		return n
 	}
-	list := Exprs.(*ParserSeparatedList)
-	return &ast.MatchArm{
-		Position:       b.Pos.NewNodeListNodePosition(list.Items, ReturnExpr),
-		DefaultTkn:     nil,
-		Exprs:          list.Items,
-		SeparatorTkns:  list.SeparatorTkns,
-		DoubleArrowTkn: DoubleArrowTkn,
-		ReturnExpr:     ReturnExpr,
-	}
+	n.Position = b.Pos.NewNodeListNodePosition(items, ReturnExpr)
+	n.Exprs = items
+	n.SeparatorTkns = Exprs.getSeps()
+	n.DoubleArrowTkn = DoubleArrowTkn
+	n.ReturnExpr = ReturnExpr
+	return n
 }
 
 func (b *Builder) NewNameType(
 	IdentifierTkn *token.Token,
 ) *ast.Identifier {
-	return &ast.Identifier{
-		Position:      b.Pos.NewTokenPosition(IdentifierTkn),
-		IdentifierTkn: IdentifierTkn,
-		Value:         IdentifierTkn.Value,
-	}
+	return b.newIdent(IdentifierTkn)
 }
 
 func (b *Builder) NewNullableType(
 	QuestionTkn *token.Token,
 	Expr ast.Vertex,
 ) *ast.Nullable {
-	return &ast.Nullable{
-		Position:    b.Pos.NewTokenNodePosition(QuestionTkn, Expr),
-		QuestionTkn: QuestionTkn,
-		Expr:        Expr,
-	}
+	n := b.arena.nullables.get()
+	n.Position = b.Pos.NewTokenNodePosition(QuestionTkn, Expr)
+	n.QuestionTkn = QuestionTkn
+	n.Expr = Expr
+	return n
 }
 
 func (b *Builder) NewUnionType(
-	Types ast.Vertex,
+	Types *delimited,
 ) *ast.Union {
-	var types []ast.Vertex
-	var sepTkns []*token.Token
-	if Types != nil {
-		cases := Types.(*ParserSeparatedList)
-		types = cases.Items
-		sepTkns = cases.SeparatorTkns
-	}
-
-	return &ast.Union{
-		Position:      b.Pos.NewNodeListPosition(types),
-		Types:         types,
-		SeparatorTkns: sepTkns,
-	}
+	n := b.arena.unions.get()
+	n.Position = b.Pos.NewNodeListPosition(Types.getItems())
+	n.Types = Types.getItems()
+	n.SeparatorTkns = Types.getSeps()
+	return n
 }
 
 func (b *Builder) NewIntersectionType(
-	Types ast.Vertex,
+	Types *delimited,
 ) *ast.Intersection {
-	var types []ast.Vertex
-	var sepTkns []*token.Token
-	if Types != nil {
-		cases := Types.(*ParserSeparatedList)
-		types = cases.Items
-		sepTkns = cases.SeparatorTkns
-	}
-
 	return &ast.Intersection{
-		Position:      b.Pos.NewNodeListPosition(types),
-		Types:         types,
-		SeparatorTkns: sepTkns,
-	}
-}
-
-func (b *Builder) NewReturnType(
-	ColonTkn *token.Token,
-	Type ast.Vertex,
-) *ReturnType {
-	return &ReturnType{
-		ColonTkn: ColonTkn,
-		Type:     Type,
+		Position:      b.Pos.NewNodeListPosition(Types.getItems()),
+		Types:         Types.getItems(),
+		SeparatorTkns: Types.getSeps(),
 	}
 }
 
@@ -890,16 +969,11 @@ func (b *Builder) NewTry(
 	OpenCurlyBracketTkn *token.Token,
 	Stmts []ast.Vertex,
 	CloseCurlyBracketTkn *token.Token,
-	Catches ast.Vertex,
+	Catches *delimited,
 	Finally ast.Vertex,
 ) *ast.StmtTry {
-	var catches []ast.Vertex
-	if Catches != nil {
-		catchList := Catches.(*ParserSeparatedList)
-		catches = catchList.Items
-	}
-
 	var pos *position.Position
+	catches := Catches.getItems()
 
 	if Finally != nil {
 		pos = b.Pos.NewTokenNodePosition(TryTkn, Finally)
@@ -921,40 +995,24 @@ func (b *Builder) NewTry(
 func (b *Builder) NewCatch(
 	CatchTkn *token.Token,
 	OpenParenthesisTkn *token.Token,
-	CatchNameList ast.Vertex,
+	CatchNameList *delimited,
 	Variable *token.Token,
 	CloseParenthesisTkn *token.Token,
 	OpenCurlyBracketTkn *token.Token,
 	Stmts []ast.Vertex,
 	CloseCurlyBracketTkn *token.Token,
 ) *ast.StmtCatch {
-	var types []ast.Vertex
-	var sepTkns []*token.Token
-	if CatchNameList != nil {
-		catchList := CatchNameList.(*ParserSeparatedList)
-		types = catchList.Items
-		sepTkns = catchList.SeparatorTkns
-	}
-
 	var variable ast.Vertex
-
 	if Variable != nil {
-		variable = &ast.ExprVariable{
-			Position: b.Pos.NewTokenPosition(Variable),
-			Name: &ast.Identifier{
-				Position:      b.Pos.NewTokenPosition(Variable),
-				IdentifierTkn: Variable,
-				Value:         Variable.Value,
-			},
-		}
+		variable = b.NewSimpleVariable(Variable)
 	}
 
 	return &ast.StmtCatch{
 		Position:             b.Pos.NewTokensPosition(CatchTkn, CloseCurlyBracketTkn),
 		CatchTkn:             CatchTkn,
 		OpenParenthesisTkn:   OpenParenthesisTkn,
-		Types:                types,
-		SeparatorTkns:        sepTkns,
+		Types:                CatchNameList.getItems(),
+		SeparatorTkns:        CatchNameList.getSeps(),
 		Var:                  variable,
 		CloseParenthesisTkn:  CloseParenthesisTkn,
 		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
@@ -967,22 +1025,22 @@ func (b *Builder) NewThrowStmt(
 	ThrowTkn *token.Token,
 	Expr ast.Vertex,
 ) *ast.StmtThrow {
-	return &ast.StmtThrow{
-		Position: b.Pos.NewTokenNodePosition(ThrowTkn, Expr),
-		ThrowTkn: ThrowTkn,
-		Expr:     Expr,
-	}
+	n := b.arena.stmtThrows.get()
+	n.Position = b.Pos.NewTokenNodePosition(ThrowTkn, Expr)
+	n.ThrowTkn = ThrowTkn
+	n.Expr = Expr
+	return n
 }
 
 func (b *Builder) NewThrowExpr(
 	ThrowTkn *token.Token,
 	Expr ast.Vertex,
 ) *ast.ExprThrow {
-	return &ast.ExprThrow{
-		Position: b.Pos.NewTokenNodePosition(ThrowTkn, Expr),
-		ThrowTkn: ThrowTkn,
-		Expr:     Expr,
-	}
+	n := b.arena.exprThrows.get()
+	n.Position = b.Pos.NewTokenNodePosition(ThrowTkn, Expr)
+	n.ThrowTkn = ThrowTkn
+	n.Expr = Expr
+	return n
 }
 
 func (b *Builder) NewParameter(
@@ -1028,65 +1086,56 @@ func (b *Builder) NewParameter(
 		}
 	}
 
-	return &ast.Parameter{
-		Position:     pos,
-		AttrGroups:   AttrGroups,
-		Modifiers:    Modifiers,
-		Type:         Type,
-		AmpersandTkn: AmpersandTkn,
-		VariadicTkn:  VariadicTkn,
-		Var: &ast.ExprVariable{
-			Position: b.Pos.NewTokenPosition(VarTkn),
-			Name: &ast.Identifier{
-				Position:      b.Pos.NewTokenPosition(VarTkn),
-				IdentifierTkn: VarTkn,
-				Value:         VarTkn.Value,
-			},
-		},
-		EqualTkn:     EqualTkn,
-		DefaultValue: DefaultValue,
-	}
+	p := b.arena.parameters.get()
+	p.Position = pos
+	p.AttrGroups = AttrGroups
+	p.Modifiers = Modifiers
+	p.Type = Type
+	p.AmpersandTkn = AmpersandTkn
+	p.VariadicTkn = VariadicTkn
+	p.Var = b.NewSimpleVariable(VarTkn)
+	p.EqualTkn = EqualTkn
+	p.DefaultValue = DefaultValue
+	return p
 }
 
 func (b *Builder) NewAttribute(
 	Name ast.Vertex,
-	args delimited,
+	args *delimited,
 ) *ast.Attribute {
-	if args.open == nil {
-		return &ast.Attribute{
-			Position: b.Pos.NewNodePosition(Name),
-			Name:     Name,
-		}
+	n := b.arena.attributes.get()
+	n.Name = Name
+	if args == nil || args.open == nil {
+		n.Position = b.Pos.NewNodePosition(Name)
+		return n
 	}
 
-	return &ast.Attribute{
-		Position:            b.Pos.NewNodeTokenPosition(Name, args.close),
-		Name:                Name,
-		OpenParenthesisTkn:  args.open,
-		Args:                args.items,
-		SeparatorTkns:       args.seps,
-		EllipsisTkn:         args.extra,
-		CloseParenthesisTkn: args.close,
-	}
+	n.Position = b.Pos.NewNodeTokenPosition(Name, args.close)
+	n.OpenParenthesisTkn = args.open
+	n.Args = args.items
+	n.SeparatorTkns = args.seps
+	n.EllipsisTkn = args.extra
+	n.CloseParenthesisTkn = args.close
+	return n
 }
 
 func (b *Builder) NewAttributeGroup(
 	OpenAttributeTkn *token.Token,
-	AttrsList ast.Vertex,
+	AttrsList *delimited,
 	OptionalCommaTkn *token.Token,
 	CloseAttributeTkn *token.Token,
 ) *ast.AttributeGroup {
-	attrList := AttrsList.(*ParserSeparatedList)
+	seps := AttrsList.getSeps()
 	if OptionalCommaTkn != nil {
-		attrList.SeparatorTkns = append(attrList.SeparatorTkns, OptionalCommaTkn)
+		seps = b.appendSep(seps, OptionalCommaTkn)
 	}
-	return &ast.AttributeGroup{
-		Position:          b.Pos.NewTokensPosition(OpenAttributeTkn, CloseAttributeTkn),
-		OpenAttributeTkn:  OpenAttributeTkn,
-		Attrs:             attrList.Items,
-		SeparatorTkns:     attrList.SeparatorTkns,
-		CloseAttributeTkn: CloseAttributeTkn,
-	}
+	n := b.arena.attrGroups.get()
+	n.Position = b.Pos.NewTokensPosition(OpenAttributeTkn, CloseAttributeTkn)
+	n.OpenAttributeTkn = OpenAttributeTkn
+	n.Attrs = AttrsList.getItems()
+	n.SeparatorTkns = seps
+	n.CloseAttributeTkn = CloseAttributeTkn
+	return n
 }
 
 func (b *Builder) NewClass(
@@ -1095,8 +1144,8 @@ func (b *Builder) NewClass(
 	ClassTkn *token.Token,
 	Name *token.Token,
 
-	ExtendsFrom ast.Vertex,
-	ImplementsList ast.Vertex,
+	ExtendsFrom *tknNode,
+	ImplementsList *delimited,
 
 	OpenCurlyBracketTkn *token.Token,
 	Stmts []ast.Vertex,
@@ -1112,36 +1161,24 @@ func (b *Builder) NewClass(
 	}
 
 	var name ast.Vertex
-
 	if Name != nil {
-		name = &ast.Identifier{
-			Position:      b.Pos.NewTokenPosition(Name),
-			IdentifierTkn: Name,
-			Value:         Name.Value,
-		}
+		name = b.newIdent(Name)
 	}
 
-	class := &ast.StmtClass{
-		Position:             pos,
-		AttrGroups:           AttrGroups,
-		Modifiers:            Modifiers,
-		ClassTkn:             ClassTkn,
-		Name:                 name,
-		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
-		Stmts:                Stmts,
-		CloseCurlyBracketTkn: CloseCurlyBracketTkn,
-	}
-
-	if ExtendsFrom != nil {
-		class.ExtendsTkn = ExtendsFrom.(*ast.StmtClass).ExtendsTkn
-		class.Extends = ExtendsFrom.(*ast.StmtClass).Extends
-	}
-
-	if ImplementsList != nil {
-		class.ImplementsTkn = ImplementsList.(*ast.StmtClass).ImplementsTkn
-		class.Implements = ImplementsList.(*ast.StmtClass).Implements
-		class.ImplementsSeparatorTkns = ImplementsList.(*ast.StmtClass).ImplementsSeparatorTkns
-	}
+	class := b.arena.classes.get()
+	class.Position = pos
+	class.AttrGroups = AttrGroups
+	class.Modifiers = Modifiers
+	class.ClassTkn = ClassTkn
+	class.Name = name
+	class.ExtendsTkn = ExtendsFrom.getTkn()
+	class.Extends = ExtendsFrom.getNode()
+	class.ImplementsTkn = ImplementsList.getOpen()
+	class.Implements = ImplementsList.getItems()
+	class.ImplementsSeparatorTkns = ImplementsList.getSeps()
+	class.OpenCurlyBracketTkn = OpenCurlyBracketTkn
+	class.Stmts = Stmts
+	class.CloseCurlyBracketTkn = CloseCurlyBracketTkn
 
 	return class
 }
@@ -1150,10 +1187,10 @@ func (b *Builder) NewAnonClass(
 	AttrGroups []ast.Vertex,
 	ClassTkn *token.Token,
 
-	ArgList delimited,
+	ArgList *delimited,
 
-	ExtendsFrom ast.Vertex,
-	ImplementsList ast.Vertex,
+	ExtendsFrom *tknNode,
+	ImplementsList *delimited,
 
 	OpenCurlyBracketTkn *token.Token,
 	Stmts []ast.Vertex,
@@ -1171,7 +1208,7 @@ func (b *Builder) NewAnonClass(
 		CloseCurlyBracketTkn,
 	)
 
-	if ArgList.open == nil {
+	if ArgList == nil || ArgList.open == nil {
 		return class
 	}
 
@@ -1192,71 +1229,38 @@ func (b *Builder) NewTrait(
 	Stmts []ast.Vertex,
 	CloseCurlyBracketTkn *token.Token,
 ) *ast.StmtTrait {
-	return &ast.StmtTrait{
-		Position:   b.Pos.NewOptionalListTokensPosition(AttrGroups, TraitTkn, CloseCurlyBracketTkn),
-		AttrGroups: AttrGroups,
-		TraitTkn:   TraitTkn,
-		Name: &ast.Identifier{
-			Position:      b.Pos.NewTokenPosition(Name),
-			IdentifierTkn: Name,
-			Value:         Name.Value,
-		},
-		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
-		Stmts:                Stmts,
-		CloseCurlyBracketTkn: CloseCurlyBracketTkn,
-	}
+	n := b.arena.traits.get()
+	n.Position = b.Pos.NewOptionalListTokensPosition(AttrGroups, TraitTkn, CloseCurlyBracketTkn)
+	n.AttrGroups = AttrGroups
+	n.TraitTkn = TraitTkn
+	n.Name = b.newIdent(Name)
+	n.OpenCurlyBracketTkn = OpenCurlyBracketTkn
+	n.Stmts = Stmts
+	n.CloseCurlyBracketTkn = CloseCurlyBracketTkn
+	return n
 }
 
 func (b *Builder) NewInterface(
 	AttrGroups []ast.Vertex,
 	InterfaceTkn *token.Token,
 	Name *token.Token,
-	ExtendsFrom ast.Vertex,
+	ExtendsFrom *delimited,
 	OpenCurlyBracketTkn *token.Token,
 	Stmts []ast.Vertex,
 	CloseCurlyBracketTkn *token.Token,
 ) *ast.StmtInterface {
-	iface := &ast.StmtInterface{
-		Position:     b.Pos.NewOptionalListTokensPosition(AttrGroups, InterfaceTkn, CloseCurlyBracketTkn),
-		AttrGroups:   AttrGroups,
-		InterfaceTkn: InterfaceTkn,
-		Name: &ast.Identifier{
-			Position:      b.Pos.NewTokenPosition(Name),
-			IdentifierTkn: Name,
-			Value:         Name.Value,
-		},
-		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
-		Stmts:                Stmts,
-		CloseCurlyBracketTkn: CloseCurlyBracketTkn,
-	}
-
-	if ExtendsFrom != nil {
-		iface.ExtendsTkn = ExtendsFrom.(*ast.StmtInterface).ExtendsTkn
-		iface.Extends = ExtendsFrom.(*ast.StmtInterface).Extends
-		iface.ExtendsSeparatorTkns = ExtendsFrom.(*ast.StmtInterface).ExtendsSeparatorTkns
-	}
-
-	return iface
-}
-
-func (b *Builder) NewEnumType(
-	ColonTkn *token.Token,
-	Type ast.Vertex,
-) *ReturnType {
-	return &ReturnType{
-		ColonTkn: ColonTkn,
-		Type:     Type,
-	}
-}
-
-func (b *Builder) NewEnumExpr(
-	AssignTkn *token.Token,
-	Expr ast.Vertex,
-) *EnumCaseExpr {
-	return &EnumCaseExpr{
-		AssignTkn: AssignTkn,
-		Expr:      Expr,
-	}
+	n := b.arena.interfaces.get()
+	n.Position = b.Pos.NewOptionalListTokensPosition(AttrGroups, InterfaceTkn, CloseCurlyBracketTkn)
+	n.AttrGroups = AttrGroups
+	n.InterfaceTkn = InterfaceTkn
+	n.Name = b.newIdent(Name)
+	n.ExtendsTkn = ExtendsFrom.getOpen()
+	n.Extends = ExtendsFrom.getItems()
+	n.ExtendsSeparatorTkns = ExtendsFrom.getSeps()
+	n.OpenCurlyBracketTkn = OpenCurlyBracketTkn
+	n.Stmts = Stmts
+	n.CloseCurlyBracketTkn = CloseCurlyBracketTkn
+	return n
 }
 
 func (b *Builder) NewEnum(
@@ -1264,9 +1268,9 @@ func (b *Builder) NewEnum(
 	EnumTkn *token.Token,
 	Name *token.Token,
 
-	EnumScalarType ast.Vertex,
+	EnumScalarType *tknNode,
 
-	ImplementsList ast.Vertex,
+	ImplementsList *delimited,
 
 	OpenCurlyBracketTkn *token.Token,
 	Stmts []ast.Vertex,
@@ -1279,46 +1283,29 @@ func (b *Builder) NewEnum(
 		pos = b.Pos.NewTokensPosition(EnumTkn, CloseCurlyBracketTkn)
 	}
 
-	enum := &ast.StmtEnum{
-		Position:             pos,
-		AttrGroups:           AttrGroups,
-		EnumTkn:              EnumTkn,
-		Name:                 b.NewIdentifier(Name),
-		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
-		Stmts:                Stmts,
-		CloseCurlyBracketTkn: CloseCurlyBracketTkn,
-	}
-
-	if EnumScalarType != nil {
-		enumType := EnumScalarType.(*ReturnType)
-		enum.ColonTkn = enumType.ColonTkn
-		enum.Type = enumType.Type
-	}
-
-	if ImplementsList != nil {
-		enum.ImplementsTkn = ImplementsList.(*ast.StmtClass).ImplementsTkn
-		enum.Implements = ImplementsList.(*ast.StmtClass).Implements
-		enum.ImplementsSeparatorTkns = ImplementsList.(*ast.StmtClass).ImplementsSeparatorTkns
-	}
-
-	return enum
+	n := b.arena.enums.get()
+	n.Position = pos
+	n.AttrGroups = AttrGroups
+	n.EnumTkn = EnumTkn
+	n.Name = b.NewIdentifier(Name)
+	n.ColonTkn = EnumScalarType.getTkn()
+	n.Type = EnumScalarType.getNode()
+	n.ImplementsTkn = ImplementsList.getOpen()
+	n.Implements = ImplementsList.getItems()
+	n.ImplementsSeparatorTkns = ImplementsList.getSeps()
+	n.OpenCurlyBracketTkn = OpenCurlyBracketTkn
+	n.Stmts = Stmts
+	n.CloseCurlyBracketTkn = CloseCurlyBracketTkn
+	return n
 }
 
 func (b *Builder) NewEnumCase(
 	AttrGroups []ast.Vertex,
 	CaseTkn *token.Token,
 	Name *token.Token,
-	Expr ast.Vertex,
+	Expr *tknNode,
 	SemiColonTkn *token.Token,
 ) *ast.EnumCase {
-	var equalTkn *token.Token
-	var expr ast.Vertex
-	if Expr != nil {
-		caseExpr := Expr.(*EnumCaseExpr)
-		equalTkn = caseExpr.AssignTkn
-		expr = caseExpr.Expr
-	}
-
 	var pos *position.Position
 
 	if AttrGroups != nil {
@@ -1327,15 +1314,15 @@ func (b *Builder) NewEnumCase(
 		pos = b.Pos.NewTokensPosition(CaseTkn, SemiColonTkn)
 	}
 
-	return &ast.EnumCase{
-		Position:     pos,
-		CaseTkn:      CaseTkn,
-		AttrGroups:   AttrGroups,
-		Name:         b.NewIdentifier(Name),
-		EqualTkn:     equalTkn,
-		Expr:         expr,
-		SemiColonTkn: SemiColonTkn,
-	}
+	n := b.arena.enumCases.get()
+	n.Position = pos
+	n.CaseTkn = CaseTkn
+	n.AttrGroups = AttrGroups
+	n.Name = b.NewIdentifier(Name)
+	n.EqualTkn = Expr.getTkn()
+	n.Expr = Expr.getNode()
+	n.SemiColonTkn = SemiColonTkn
+	return n
 }
 
 func (b *Builder) NewFunction(
@@ -1344,41 +1331,32 @@ func (b *Builder) NewFunction(
 	AmpersandTkn *token.Token,
 	Name *token.Token,
 	OpenParenthesisTkn *token.Token,
-	Params delimited,
+	Params *delimited,
 	CloseParenthesisTkn *token.Token,
-	RetType ast.Vertex,
+	RetType *tknNode,
 	OpenCurlyBracketTkn *token.Token,
 	Stmts []ast.Vertex,
 	CloseCurlyBracketTkn *token.Token,
 ) *ast.StmtFunction {
-	params := Params.items
-	sepTkns := Params.seps
-
-	returnType := RetType.(*ReturnType)
-
-	return &ast.StmtFunction{
-		Position:     b.Pos.NewOptionalListTokensPosition(AttrGroups, FunctionTkn, CloseCurlyBracketTkn),
-		AttrGroups:   AttrGroups,
-		FunctionTkn:  FunctionTkn,
-		AmpersandTkn: AmpersandTkn,
-		Name: &ast.Identifier{
-			Position:      b.Pos.NewTokenPosition(Name),
-			IdentifierTkn: Name,
-			Value:         Name.Value,
-		},
-		OpenParenthesisTkn:   OpenParenthesisTkn,
-		Params:               params,
-		SeparatorTkns:        sepTkns,
-		CloseParenthesisTkn:  CloseParenthesisTkn,
-		ColonTkn:             returnType.ColonTkn,
-		ReturnType:           returnType.Type,
-		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
-		Stmts:                Stmts,
-		CloseCurlyBracketTkn: CloseCurlyBracketTkn,
-	}
+	n := b.arena.functions.get()
+	n.Position = b.Pos.NewOptionalListTokensPosition(AttrGroups, FunctionTkn, CloseCurlyBracketTkn)
+	n.AttrGroups = AttrGroups
+	n.FunctionTkn = FunctionTkn
+	n.AmpersandTkn = AmpersandTkn
+	n.Name = b.newIdent(Name)
+	n.OpenParenthesisTkn = OpenParenthesisTkn
+	n.Params = Params.getItems()
+	n.SeparatorTkns = Params.getSeps()
+	n.CloseParenthesisTkn = CloseParenthesisTkn
+	n.ColonTkn = RetType.getTkn()
+	n.ReturnType = RetType.getNode()
+	n.OpenCurlyBracketTkn = OpenCurlyBracketTkn
+	n.Stmts = Stmts
+	n.CloseCurlyBracketTkn = CloseCurlyBracketTkn
+	return n
 }
 
-func (b *Builder) NewPropertyHook(final, byRef, name *token.Token, tail ast.PropertyHook) ast.PropertyHook {
+func (b *Builder) NewPropertyHook(final, byRef, name *token.Token, tail *ast.PropertyHook) *ast.PropertyHook {
 	if name != nil {
 		tail.Name = strings.ToLower(string(name.Value))
 	}
@@ -1391,11 +1369,9 @@ func (b *Builder) NewPropertyList(
 	AttrGroups []ast.Vertex,
 	Modifiers []ast.Vertex,
 	Type ast.Vertex,
-	PropsList ast.Vertex,
+	PropsList *delimited,
 	SemiColonTkn *token.Token,
 ) *ast.StmtPropertyList {
-	props, sepTkns := b.SeparatedListItems(PropsList)
-
 	var pos *position.Position
 
 	if AttrGroups != nil {
@@ -1404,27 +1380,24 @@ func (b *Builder) NewPropertyList(
 		pos = b.Pos.NewNodeListTokenPosition(Modifiers, SemiColonTkn)
 	}
 
-	return &ast.StmtPropertyList{
-		Position:      pos,
-		AttrGroups:    AttrGroups,
-		Modifiers:     Modifiers,
-		Type:          Type,
-		Props:         props,
-		SeparatorTkns: sepTkns,
-		SemiColonTkn:  SemiColonTkn,
-	}
+	n := b.arena.propLists.get()
+	n.Position = pos
+	n.AttrGroups = AttrGroups
+	n.Modifiers = Modifiers
+	n.Type = Type
+	n.Props = PropsList.getItems()
+	n.SeparatorTkns = PropsList.getSeps()
+	n.SemiColonTkn = SemiColonTkn
+	return n
 }
 
 func (b *Builder) NewClassConstList(
 	AttrGroups []ast.Vertex,
 	Modifiers []ast.Vertex,
 	ConstTkn *token.Token,
-	ConstList delimited,
+	ConstList *delimited,
 	SemiColonTkn *token.Token,
 ) *ast.StmtClassConstList {
-	consts := ConstList.items
-	sepTkns := ConstList.seps
-
 	var pos *position.Position
 
 	if AttrGroups != nil {
@@ -1433,15 +1406,15 @@ func (b *Builder) NewClassConstList(
 		pos = b.Pos.NewOptionalListTokensPosition(Modifiers, ConstTkn, SemiColonTkn)
 	}
 
-	return &ast.StmtClassConstList{
-		Position:      pos,
-		AttrGroups:    AttrGroups,
-		Modifiers:     Modifiers,
-		ConstTkn:      ConstTkn,
-		Consts:        consts,
-		SeparatorTkns: sepTkns,
-		SemiColonTkn:  SemiColonTkn,
-	}
+	n := b.arena.classConstLists.get()
+	n.Position = pos
+	n.AttrGroups = AttrGroups
+	n.Modifiers = Modifiers
+	n.ConstTkn = ConstTkn
+	n.Consts = ConstList.getItems()
+	n.SeparatorTkns = ConstList.getSeps()
+	n.SemiColonTkn = SemiColonTkn
+	return n
 }
 
 func (b *Builder) NewClassMethod(
@@ -1452,17 +1425,13 @@ func (b *Builder) NewClassMethod(
 	Name *token.Token,
 
 	OpenParenthesisTkn *token.Token,
-	Params delimited,
+	Params *delimited,
 	CloseParenthesisTkn *token.Token,
 
-	RetType ast.Vertex,
+	RetType *tknNode,
 
 	Stmt ast.Vertex,
 ) *ast.StmtClassMethod {
-	params := Params.items
-	sepTkns := Params.seps
-	returnType := RetType.(*ReturnType)
-
 	var pos *position.Position
 
 	if AttrGroups != nil {
@@ -1473,25 +1442,21 @@ func (b *Builder) NewClassMethod(
 		pos = b.Pos.NewTokenNodePosition(FunctionTkn, Stmt)
 	}
 
-	return &ast.StmtClassMethod{
-		Position:     pos,
-		AttrGroups:   AttrGroups,
-		Modifiers:    Modifiers,
-		FunctionTkn:  FunctionTkn,
-		AmpersandTkn: AmpersandTkn,
-		Name: &ast.Identifier{
-			Position:      b.Pos.NewTokenPosition(Name),
-			IdentifierTkn: Name,
-			Value:         Name.Value,
-		},
-		OpenParenthesisTkn:  OpenParenthesisTkn,
-		Params:              params,
-		SeparatorTkns:       sepTkns,
-		CloseParenthesisTkn: CloseParenthesisTkn,
-		ColonTkn:            returnType.ColonTkn,
-		ReturnType:          returnType.Type,
-		Stmt:                Stmt,
-	}
+	n := b.arena.classMethods.get()
+	n.Position = pos
+	n.AttrGroups = AttrGroups
+	n.Modifiers = Modifiers
+	n.FunctionTkn = FunctionTkn
+	n.AmpersandTkn = AmpersandTkn
+	n.Name = b.newIdent(Name)
+	n.OpenParenthesisTkn = OpenParenthesisTkn
+	n.Params = Params.getItems()
+	n.SeparatorTkns = Params.getSeps()
+	n.CloseParenthesisTkn = CloseParenthesisTkn
+	n.ColonTkn = RetType.getTkn()
+	n.ReturnType = RetType.getNode()
+	n.Stmt = Stmt
+	return n
 }
 
 func (b *Builder) NewNamespace(
@@ -1510,33 +1475,31 @@ func (b *Builder) NewNamespace(
 		pos = b.Pos.NewTokensPosition(NsTkn, CloseCurlyBracketTkn)
 	}
 
-	return &ast.StmtNamespace{
-		Position:             pos,
-		NsTkn:                NsTkn,
-		Name:                 Name,
-		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
-		Stmts:                Stmts,
-		CloseCurlyBracketTkn: CloseCurlyBracketTkn,
-		SemiColonTkn:         SemiColonTkn,
-	}
+	n := b.arena.namespaces.get()
+	n.Position = pos
+	n.NsTkn = NsTkn
+	n.Name = Name
+	n.OpenCurlyBracketTkn = OpenCurlyBracketTkn
+	n.Stmts = Stmts
+	n.CloseCurlyBracketTkn = CloseCurlyBracketTkn
+	n.SemiColonTkn = SemiColonTkn
+	return n
 }
 
 func (b *Builder) NewUseList(
 	UseTkn *token.Token,
 	Type *token.Token,
-	UsesList ast.Vertex,
+	UsesList *delimited,
 	SemiColonTkn *token.Token,
 ) *ast.StmtUseList {
-	uses, sepTkns := b.SeparatedListItems(UsesList)
-
-	return &ast.StmtUseList{
-		Position:      b.Pos.NewTokensPosition(UseTkn, SemiColonTkn),
-		UseTkn:        UseTkn,
-		Type:          b.NewIdentifier(Type),
-		Uses:          uses,
-		SeparatorTkns: sepTkns,
-		SemiColonTkn:  SemiColonTkn,
-	}
+	n := b.arena.useLists.get()
+	n.Position = b.Pos.NewTokensPosition(UseTkn, SemiColonTkn)
+	n.UseTkn = UseTkn
+	n.Type = b.NewIdentifier(Type)
+	n.Uses = UsesList.getItems()
+	n.SeparatorTkns = UsesList.getSeps()
+	n.SemiColonTkn = SemiColonTkn
+	return n
 }
 
 func (b *Builder) NewGroupUseList(
@@ -1549,13 +1512,11 @@ func (b *Builder) NewGroupUseList(
 
 	OpenCurlyBracketTkn *token.Token,
 
-	UsesList ast.Vertex,
+	UsesList *delimited,
 
 	CloseCurlyBracketTkn *token.Token,
 	SemiColonTkn *token.Token,
 ) *ast.StmtGroupUseList {
-	uses, sepTkns := b.SeparatedListItems(UsesList)
-
 	groupUse := &ast.StmtGroupUseList{
 		Position:             b.Pos.NewTokensPosition(UseTkn, SemiColonTkn),
 		UseTkn:               UseTkn,
@@ -1563,8 +1524,8 @@ func (b *Builder) NewGroupUseList(
 		Prefix:               Prefix,
 		NsSeparatorTkn:       NsSeparatorTkn,
 		OpenCurlyBracketTkn:  OpenCurlyBracketTkn,
-		Uses:                 uses,
-		SeparatorTkns:        sepTkns,
+		Uses:                 UsesList.getItems(),
+		SeparatorTkns:        UsesList.getSeps(),
 		CloseCurlyBracketTkn: CloseCurlyBracketTkn,
 		SemiColonTkn:         SemiColonTkn,
 	}
@@ -1572,12 +1533,15 @@ func (b *Builder) NewGroupUseList(
 	if n, ok := Prefix.(*ast.NameFullyQualified); ok {
 		groupUse.LeadingNsSeparatorTkn = n.NsSeparatorTkn
 
-		prefix := &ast.Name{
-			Position:      n.Position,
-			Parts:         n.Parts,
-			SeparatorTkns: n.SeparatorTkns,
+		pos := b.Pos.CopyPosition(n.Position)
+		pos.StartPos++
+		prefix := b.arena.names.get()
+		prefix.Position = pos
+		prefix.Parts = n.Parts
+		prefix.SeparatorTkns = n.SeparatorTkns
+		if len(n.Parts) == 0 && len(n.Value) > 0 {
+			prefix.Value = bytes.TrimPrefix(n.Value, []byte{'\\'})
 		}
-		prefix.Position.StartPos++
 
 		groupUse.Prefix = prefix
 	}
@@ -1593,12 +1557,11 @@ func (b *Builder) NewUse(
 	AsTkn *token.Token,
 	Alias *token.Token,
 ) *ast.StmtUse {
-	use := &ast.StmtUse{
-		Type:  Type,
-		Use:   UseName,
-		AsTkn: AsTkn,
-		Alias: b.NewIdentifier(Alias),
-	}
+	use := b.arena.uses.get()
+	use.Type = Type
+	use.Use = UseName
+	use.AsTkn = AsTkn
+	use.Alias = b.NewIdentifier(Alias)
 
 	if Alias != nil {
 		use.Position = b.Pos.NewNodeTokenPosition(UseName, Alias)
@@ -1609,12 +1572,15 @@ func (b *Builder) NewUse(
 	if n, ok := UseName.(*ast.NameFullyQualified); ok {
 		use.NsSeparatorTkn = n.NsSeparatorTkn
 
-		name := &ast.Name{
-			Position:      n.Position,
-			Parts:         n.Parts,
-			SeparatorTkns: n.SeparatorTkns,
+		pos := b.Pos.CopyPosition(n.Position)
+		pos.StartPos++
+		name := b.arena.names.get()
+		name.Position = pos
+		name.Parts = n.Parts
+		name.SeparatorTkns = n.SeparatorTkns
+		if len(n.Parts) == 0 && len(n.Value) > 0 {
+			name.Value = bytes.TrimPrefix(n.Value, []byte{'\\'})
 		}
-		name.Position.StartPos++
 
 		use.Use = name
 	}
@@ -1622,43 +1588,11 @@ func (b *Builder) NewUse(
 	return use
 }
 
-func (b *Builder) NewArgumentList(
-	OpenParenthesisTkn *token.Token,
-
-	ArgList ast.Vertex,
-	CommaTkn *token.Token,
-
-	EllipsisTkn *token.Token,
-
-	CloseParenthesisTkn *token.Token,
-) *ArgumentList {
-	if ArgList == nil {
-		return &ArgumentList{
-			Position:            b.Pos.NewTokensPosition(OpenParenthesisTkn, CloseParenthesisTkn),
-			OpenParenthesisTkn:  OpenParenthesisTkn,
-			EllipsisTkn:         EllipsisTkn,
-			CloseParenthesisTkn: CloseParenthesisTkn,
-		}
-	}
-
-	args, sepTkns := b.SeparatedListItems(ArgList)
-
-	if CommaTkn != nil {
-		sepTkns = append(sepTkns, CommaTkn)
-	}
-
-	return &ArgumentList{
-		Position:            b.Pos.NewTokensPosition(OpenParenthesisTkn, CloseParenthesisTkn),
-		OpenParenthesisTkn:  OpenParenthesisTkn,
-		Arguments:           args,
-		SeparatorTkns:       sepTkns,
-		CloseParenthesisTkn: CloseParenthesisTkn,
-	}
-}
-
 // WithParameterHooks retains promoted property hooks and includes them in the parameter span.
-func (b *Builder) WithParameterHooks(parameter *ast.Parameter, hooks []ast.PropertyHook, close *token.Token) *ast.Parameter {
-	parameter.Hooks = hooks
+func (b *Builder) WithParameterHooks(parameter *ast.Parameter, hooks *propertyHookList, close *token.Token) *ast.Parameter {
+	if hooks != nil {
+		parameter.Hooks = hooks.items
+	}
 	parameter.Position = b.Pos.NewNodeTokenPosition(parameter, close)
 	return parameter
 }

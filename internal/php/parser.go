@@ -1,6 +1,8 @@
 package php
 
 import (
+	"sync"
+
 	"github.com/shyim/go-phplint/internal/ast"
 	"github.com/shyim/go-phplint/internal/conf"
 	"github.com/shyim/go-phplint/internal/errors"
@@ -8,6 +10,12 @@ import (
 	"github.com/shyim/go-phplint/internal/token"
 	"github.com/shyim/go-phplint/internal/version"
 )
+
+var yyParserPool = sync.Pool{
+	New: func() any {
+		return &yyParserImpl{}
+	},
+}
 
 // Parser structure
 type Parser struct {
@@ -19,6 +27,8 @@ type Parser struct {
 	phpVersion     *version.Version
 	fidelity       bool
 	tokens         *[]*token.Token
+	builderStore   Builder
+	arenaStore     Arena
 }
 
 // NewParser creates and returns new Parser
@@ -30,7 +40,13 @@ func NewParser(lexer *Lexer, config conf.Config) *Parser {
 		fidelity:       config.Fidelity,
 		tokens:         config.Tokens,
 	}
-	p.builder = NewBuilder(posbuilder.NewBuilder(), p)
+	p.arenaStore.initCold()
+	p.builderStore = Builder{
+		Pos:    posbuilder.NewBuilderWithPool(lexer.positionPool),
+		Parser: p,
+		arena:  &p.arenaStore,
+	}
+	p.builder = &p.builderStore
 	return p
 }
 
@@ -72,7 +88,12 @@ func (p *Parser) Error(msg string) {
 func (p *Parser) Parse() int {
 	p.rootNode = nil
 
-	return yyParse(p)
+	impl := yyParserPool.Get().(*yyParserImpl)
+	res := impl.Parse(p)
+	clear(impl.stack[:])
+	impl.lval = yySymType{}
+	yyParserPool.Put(impl)
+	return res
 }
 
 // GetRootNode returns root node

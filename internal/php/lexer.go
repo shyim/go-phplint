@@ -22,6 +22,7 @@ type Lexer struct {
 	// ts: start position of the current token.
 	// te: end position of the current token.
 	ts, te, act int
+	stackBuf    [16]int
 	stack       []int
 	top         int
 
@@ -36,46 +37,91 @@ type Lexer struct {
 }
 
 func NewLexer(data []byte, config conf.Config) *Lexer {
+	tokCap := len(data)/5 + 32
+	if tokCap < token.DefaultBlockSize {
+		tokCap = token.DefaultBlockSize
+	}
+	posCap := len(data)/4 + 64
+	if posCap < position.DefaultBlockSize {
+		posCap = position.DefaultBlockSize
+	}
+
 	lex := &Lexer{
 		data:           data,
 		phpVersion:     config.Version,
 		errHandlerFunc: config.ErrorHandlerFunc,
 
-		pe:    len(data),
-		stack: make([]int, 0),
+		pe: len(data),
 
-		tokenPool:          token.NewPool(token.DefaultBlockSize),
-		positionPool:       position.NewPool(position.DefaultBlockSize),
-		newLines:           posbuilder.NewNewLines(),
+		tokenPool:          token.NewPool(tokCap),
+		positionPool:       position.NewPool(posCap),
 		retainFreeFloating: config.Fidelity,
 	}
+	lex.stack = lex.stackBuf[:0]
+	lex.newLines.Init()
 
 	initLexer(lex)
 
 	return lex
 }
 
-func (lex *Lexer) setTokenPosition(token *token.Token) {
-	pos := lex.positionPool.Get()
+func (lex *Lexer) reset(data []byte, config conf.Config) {
+	lex.data = data
+	lex.phpVersion = config.Version
+	lex.errHandlerFunc = config.ErrorHandlerFunc
+	lex.p = 0
+	lex.pe = len(data)
+	lex.cs = 0
+	lex.ts = 0
+	lex.te = 0
+	lex.act = 0
+	lex.stack = lex.stack[:0]
+	lex.top = 0
+	lex.heredocLabel = nil
+	lex.retainFreeFloating = config.Fidelity
+	lex.newLines.Reset()
 
+	initLexer(lex)
+}
+
+func (lex *Lexer) setTokenPosition(tkn *token.Token) {
+	pos := lex.positionPool.Get()
+	pos.StartPos = lex.ts
+	pos.EndPos = lex.te
+
+	if lex.te > lex.ts {
+		if sl, slb, ok := lex.newLines.LastLineIfAfter(lex.ts); ok {
+			pos.StartLine = sl
+			pos.EndLine = sl
+			pos.StartCol = lex.ts - slb
+			pos.EndCol = lex.te - slb
+			tkn.Position = pos
+			return
+		}
+	}
+	lex.setTokenPositionSlow(tkn, pos)
+}
+
+func (lex *Lexer) setTokenPositionSlow(tkn *token.Token, pos *position.Position) {
 	sl, slb := lex.newLines.GetLine(lex.ts)
 	el, elb := lex.newLines.GetLine(lex.te - 1)
 
 	pos.StartLine = sl
 	pos.EndLine = el
-	pos.StartPos = lex.ts
-	pos.EndPos = lex.te
 	pos.StartCol = lex.ts - slb
 	pos.EndCol = lex.te - elb
 
-	token.Position = pos
+	tkn.Position = pos
 }
 
 func (lex *Lexer) addFreeFloatingToken(t *token.Token, id token.ID, ps, pe int) {
 	if !lex.retainFreeFloating {
 		return
 	}
+	lex.addFreeFloatingTokenSlow(t, id, ps, pe)
+}
 
+func (lex *Lexer) addFreeFloatingTokenSlow(t *token.Token, id token.ID, ps, pe int) {
 	skippedTkn := lex.tokenPool.Get()
 	skippedTkn.ID = id
 	skippedTkn.Value = lex.data[ps:pe]

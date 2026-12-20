@@ -4,16 +4,48 @@ import (
 	"bytes"
 	"fmt"
 	"sort"
+	"sync"
 
 	"github.com/shyim/go-phplint/internal/conf"
 	phperrors "github.com/shyim/go-phplint/internal/errors"
 	phpparser "github.com/shyim/go-phplint/internal/parser"
-	"github.com/shyim/go-phplint/internal/token"
+	"github.com/shyim/go-phplint/internal/visitor/traverser"
 )
 
 // Options configures a lint operation.
 type Options struct {
 	PHPVersion Version
+}
+
+type lintSession struct {
+	parser            *phpparser.Session
+	filename          string
+	parserDiagnostics []Diagnostic
+	errHandler        func(*phperrors.Error)
+	validator         compileValidator
+	traverser         *traverser.Traverser
+}
+
+func (s *lintSession) handleParseError(parseError *phperrors.Error) {
+	start, end := positionFromInternal(parseError.Pos)
+	s.parserDiagnostics = append(s.parserDiagnostics, Diagnostic{
+		Filename: s.filename,
+		Message:  normalizeParserMessage(parseError.Msg),
+		Phase:    PhaseParse,
+		Start:    start,
+		End:      end,
+	})
+}
+
+var lintSessionPool = sync.Pool{
+	New: func() any {
+		s := &lintSession{
+			parser: phpparser.NewSession(),
+		}
+		s.errHandler = s.handleParseError
+		s.traverser = traverser.NewNodeTraverser(&s.validator, &s.validator)
+		return s
+	},
 }
 
 // Lint parses and compile-validates one PHP source file.
@@ -25,46 +57,60 @@ func Lint(filename string, source []byte, options Options) (diagnostics []Diagno
 		return nil, fmt.Errorf("invalid PHP version %q", options.PHPVersion)
 	}
 
+	session := lintSessionPool.Get().(*lintSession)
+	panicked := true
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			diagnostics = nil
 			err = fmt.Errorf("internal parser failure: %v", recovered)
+			return
+		}
+		if !panicked {
+			session.filename = ""
+			session.parserDiagnostics = nil
+			session.parser.Reset()
+			lintSessionPool.Put(session)
 		}
 	}()
 
-	var tokens []*token.Token
-	var parserDiagnostics []Diagnostic
-	root, parseErr := phpparser.Parse(source, conf.Config{
-		Version: options.PHPVersion.internal(),
-		Tokens:  &tokens,
-		ErrorHandlerFunc: func(parseError *phperrors.Error) {
-			start, end := positionFromInternal(parseError.Pos)
-			parserDiagnostics = append(parserDiagnostics, Diagnostic{
-				Filename: filename,
-				Message:  normalizeParserMessage(parseError.Msg),
-				Phase:    PhaseParse,
-				Start:    start,
-				End:      end,
-			})
-		},
+	session.filename = filename
+	session.parserDiagnostics = nil
+	root, tokens, parseErr := session.parser.Parse(source, conf.Config{
+		Version:          options.PHPVersion.internal(),
+		ErrorHandlerFunc: session.errHandler,
 	})
 	if parseErr != nil {
+		panicked = false
 		return nil, fmt.Errorf("initialize PHP %s parser: %w", options.PHPVersion, parseErr)
 	}
 
-	diagnostics = append(diagnostics, prepareSource(source, tokens, options.PHPVersion, filename)...)
-	diagnostics = append(diagnostics, parserDiagnostics...)
-
-	if len(parserDiagnostics) == 0 && root != nil {
-		diagnostics = append(
-			diagnostics,
-			validate(root, source, filename, options.PHPVersion)...,
-		)
+	diagnostics = prepareSource(source, tokens, options.PHPVersion, filename)
+	if len(session.parserDiagnostics) > 0 {
+		if len(diagnostics) == 0 {
+			diagnostics = session.parserDiagnostics
+		} else {
+			diagnostics = append(diagnostics, session.parserDiagnostics...)
+		}
+		session.parserDiagnostics = nil
+	} else if root != nil {
+		if valDiags := session.validator.run(session.traverser, root, source, filename, options.PHPVersion); len(valDiags) > 0 {
+			if len(diagnostics) == 0 {
+				diagnostics = valDiags
+			} else {
+				diagnostics = append(diagnostics, valDiags...)
+			}
+		}
 	}
 
-	sortDiagnostics(diagnostics)
-	diagnostics = deduplicateDiagnostics(diagnostics)
-	attachSourceLines(diagnostics, source)
+	if len(diagnostics) > 1 {
+		sortDiagnostics(diagnostics)
+		diagnostics = deduplicateDiagnostics(diagnostics)
+	}
+	if len(diagnostics) > 0 {
+		attachSourceLines(diagnostics, source)
+	}
+
+	panicked = false
 	return diagnostics, nil
 }
 
@@ -73,15 +119,43 @@ func attachSourceLines(diagnostics []Diagnostic, source []byte) {
 		return
 	}
 
-	lines := bytes.Split(source, []byte("\n"))
+	// Diagnostics are sorted by Start.Offset (hence non-decreasing Start.Line
+	// in typical cases), so scan forward without splitting the whole source.
+	curLine := 1
+	curStart := 0
 	for index := range diagnostics {
-		line := diagnostics[index].Start.Line
-		if line < 1 || line > len(lines) {
+		target := diagnostics[index].Start.Line
+		if target < 1 {
 			continue
 		}
-		diagnostics[index].SourceLine = string(
-			bytes.TrimSuffix(lines[line-1], []byte("\r")),
-		)
+		if target < curLine || curStart > len(source) {
+			curLine = 1
+			curStart = 0
+		}
+		for curLine < target {
+			nl := bytes.IndexByte(source[curStart:], '\n')
+			if nl < 0 {
+				curStart = len(source) + 1
+				break
+			}
+			curStart += nl + 1
+			curLine++
+		}
+		if curStart > len(source) {
+			continue
+		}
+		rest := source[curStart:]
+		end := bytes.IndexByte(rest, '\n')
+		var line []byte
+		if end < 0 {
+			line = rest
+		} else {
+			line = rest[:end]
+		}
+		if len(line) > 0 && line[len(line)-1] == '\r' {
+			line = line[:len(line)-1]
+		}
+		diagnostics[index].SourceLine = string(line)
 	}
 }
 

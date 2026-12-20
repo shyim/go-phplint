@@ -6,18 +6,6 @@ import (
 	"github.com/shyim/go-phplint/internal/token"
 )
 
-type startPos struct {
-	startLine int
-	startPos  int
-	startCol  int
-}
-
-type endPos struct {
-	endLine int
-	endPos  int
-	endCol  int
-}
-
 type Builder struct {
 	pool *position.Pool
 }
@@ -28,93 +16,102 @@ func NewBuilder() *Builder {
 	}
 }
 
-func getListStartPos(l []ast.Vertex) startPos {
-	if l == nil {
-		return startPos{-1, -1, -1}
+// NewBuilderWithPool constructs a Builder sharing an existing position.Pool.
+func NewBuilderWithPool(pool *position.Pool) *Builder {
+	return &Builder{
+		pool: pool,
 	}
-
-	if len(l) == 0 {
-		return startPos{-1, -1, -1}
-	}
-
-	return getNodeStartPos(l[0])
 }
 
-func getNodeStartPos(n ast.Vertex) startPos {
-	sl := -1
-	sp := -1
-	sc := -1
-
-	if n == nil {
-		return startPos{-1, -1, -1}
-	}
-
-	p := n.GetPosition()
-	if p != nil {
-		sl = p.StartLine
-		sp = p.StartPos
-		sc = p.StartCol
-	}
-
-	return startPos{sl, sp, sc}
+func (b *Builder) SetPool(pool *position.Pool) {
+	b.pool = pool
 }
 
-func getListEndPos(l []ast.Vertex) endPos {
-	if l == nil {
-		return endPos{-1, -1, -1}
+// CopyPosition clones src into the pool so callers can safely mutate it.
+func (b *Builder) CopyPosition(src *position.Position) *position.Position {
+	pos := b.pool.Get()
+	if src != nil {
+		*pos = *src
 	}
-
-	if len(l) == 0 {
-		return endPos{-1, -1, -1}
-	}
-
-	return getNodeEndPos(l[len(l)-1])
+	return pos
 }
 
-func getNodeEndPos(n ast.Vertex) endPos {
-	el := -1
-	ep := -1
-	ec := -1
-
-	if n == nil {
-		return endPos{-1, -1, -1}
+func setStartFromNode(pos *position.Position, n ast.Vertex) {
+	if n != nil {
+		if p := n.GetPosition(); p != nil {
+			pos.StartLine = p.StartLine
+			pos.StartPos = p.StartPos
+			pos.StartCol = p.StartCol
+			return
+		}
 	}
+	pos.StartLine = -1
+	pos.StartPos = -1
+	pos.StartCol = -1
+}
 
-	p := n.GetPosition()
-	if p != nil {
-		el = p.EndLine
-		ep = p.EndPos
-		ec = p.EndCol
+func setEndFromNode(pos *position.Position, n ast.Vertex) {
+	if n != nil {
+		if p := n.GetPosition(); p != nil {
+			pos.EndLine = p.EndLine
+			pos.EndPos = p.EndPos
+			pos.EndCol = p.EndCol
+			return
+		}
 	}
+	pos.EndLine = -1
+	pos.EndPos = -1
+	pos.EndCol = -1
+}
 
-	return endPos{el, ep, ec}
+func setStartFromList(pos *position.Position, list []ast.Vertex) {
+	if len(list) == 0 {
+		pos.StartLine = -1
+		pos.StartPos = -1
+		pos.StartCol = -1
+		return
+	}
+	setStartFromNode(pos, list[0])
+}
+
+func setEndFromList(pos *position.Position, list []ast.Vertex) {
+	if len(list) == 0 {
+		pos.EndLine = -1
+		pos.EndPos = -1
+		pos.EndCol = -1
+		return
+	}
+	setEndFromNode(pos, list[len(list)-1])
 }
 
 // NewNodeListPosition returns new Position
 func (b *Builder) NewNodeListPosition(list []ast.Vertex) *position.Position {
+	if len(list) == 1 && list[0] != nil {
+		if p := list[0].GetPosition(); p != nil {
+			return p
+		}
+	}
 	pos := b.pool.Get()
-
-	pos.StartLine = getListStartPos(list).startLine
-	pos.EndLine = getListEndPos(list).endLine
-	pos.StartPos = getListStartPos(list).startPos
-	pos.EndPos = getListEndPos(list).endPos
-	pos.StartCol = getListStartPos(list).startCol
-	pos.EndCol = getListEndPos(list).endCol
-
+	setStartFromList(pos, list)
+	setEndFromList(pos, list)
 	return pos
 }
 
-// NewNodePosition returns new Position
+// NewNodePosition returns the node position. A wrapper node whose span is
+// identical to its sole child shares the child's position instead of copying it.
 func (b *Builder) NewNodePosition(n ast.Vertex) *position.Position {
+	if n != nil {
+		if p := n.GetPosition(); p != nil {
+			return p
+		}
+	}
 	pos := b.pool.Get()
-
-	pos.StartLine = getNodeStartPos(n).startLine
-	pos.EndLine = getNodeEndPos(n).endLine
-	pos.StartPos = getNodeStartPos(n).startPos
-	pos.EndPos = getNodeEndPos(n).endPos
-	pos.StartCol = getNodeStartPos(n).startCol
-	pos.EndCol = getNodeEndPos(n).endCol
-
+	pos.StartLine = -1
+	pos.EndLine = -1
+	pos.StartPos = -1
+	pos.EndPos = -1
+	pos.StartCol = -1
+	pos.EndCol = -1
 	return pos
 }
 
@@ -133,112 +130,82 @@ func (b *Builder) NewTokensPosition(
 	endToken *token.Token,
 ) *position.Position {
 	pos := b.pool.Get()
-
-	pos.StartLine = startToken.Position.StartLine
-	pos.EndLine = endToken.Position.EndLine
-	pos.StartPos = startToken.Position.StartPos
-	pos.EndPos = endToken.Position.EndPos
-	pos.StartCol = startToken.Position.StartCol
-	pos.EndCol = endToken.Position.EndCol
-
+	sp := startToken.Position
+	ep := endToken.Position
+	pos.StartLine = sp.StartLine
+	pos.EndLine = ep.EndLine
+	pos.StartPos = sp.StartPos
+	pos.EndPos = ep.EndPos
+	pos.StartCol = sp.StartCol
+	pos.EndCol = ep.EndCol
 	return pos
 }
 
 // NewTokenNodePosition returns new Position
 func (b *Builder) NewTokenNodePosition(t *token.Token, n ast.Vertex) *position.Position {
 	pos := b.pool.Get()
-
-	pos.StartLine = t.Position.StartLine
-	pos.EndLine = getNodeEndPos(n).endLine
-	pos.StartPos = t.Position.StartPos
-	pos.EndPos = getNodeEndPos(n).endPos
-	pos.StartCol = t.Position.StartCol
-	pos.EndCol = getNodeEndPos(n).endCol
-
+	sp := t.Position
+	pos.StartLine = sp.StartLine
+	pos.StartPos = sp.StartPos
+	pos.StartCol = sp.StartCol
+	setEndFromNode(pos, n)
 	return pos
 }
 
 // NewNodeTokenPosition returns new Position
 func (b *Builder) NewNodeTokenPosition(n ast.Vertex, t *token.Token) *position.Position {
 	pos := b.pool.Get()
-
-	pos.StartLine = getNodeStartPos(n).startLine
-	pos.EndLine = t.Position.EndLine
-	pos.StartPos = getNodeStartPos(n).startPos
-	pos.EndPos = t.Position.EndPos
-	pos.StartCol = getNodeStartPos(n).startCol
-	pos.EndCol = t.Position.EndCol
-
+	setStartFromNode(pos, n)
+	ep := t.Position
+	pos.EndLine = ep.EndLine
+	pos.EndPos = ep.EndPos
+	pos.EndCol = ep.EndCol
 	return pos
 }
 
 // NewNodesPosition returns new Position
 func (b *Builder) NewNodesPosition(startNode ast.Vertex, endNode ast.Vertex) *position.Position {
 	pos := b.pool.Get()
-
-	pos.StartLine = getNodeStartPos(startNode).startLine
-	pos.EndLine = getNodeEndPos(endNode).endLine
-	pos.StartPos = getNodeStartPos(startNode).startPos
-	pos.EndPos = getNodeEndPos(endNode).endPos
-	pos.StartCol = getNodeStartPos(startNode).startCol
-	pos.EndCol = getNodeEndPos(endNode).endCol
-
+	setStartFromNode(pos, startNode)
+	setEndFromNode(pos, endNode)
 	return pos
 }
 
 // NewNodeListTokenPosition returns new Position
 func (b *Builder) NewNodeListTokenPosition(list []ast.Vertex, t *token.Token) *position.Position {
 	pos := b.pool.Get()
-
-	pos.StartLine = getListStartPos(list).startLine
-	pos.EndLine = t.Position.EndLine
-	pos.StartPos = getListStartPos(list).startPos
-	pos.EndPos = t.Position.EndPos
-	pos.StartCol = getListStartPos(list).startCol
-	pos.EndCol = t.Position.EndCol
-
+	setStartFromList(pos, list)
+	ep := t.Position
+	pos.EndLine = ep.EndLine
+	pos.EndPos = ep.EndPos
+	pos.EndCol = ep.EndCol
 	return pos
 }
 
 // NewTokenNodeListPosition returns new Position
 func (b *Builder) NewTokenNodeListPosition(t *token.Token, list []ast.Vertex) *position.Position {
 	pos := b.pool.Get()
-
-	pos.StartLine = t.Position.StartLine
-	pos.EndLine = getListEndPos(list).endLine
-	pos.StartPos = t.Position.StartPos
-	pos.EndPos = getListEndPos(list).endPos
-	pos.StartCol = t.Position.StartCol
-	pos.EndCol = getListEndPos(list).endCol
-
+	sp := t.Position
+	pos.StartLine = sp.StartLine
+	pos.StartPos = sp.StartPos
+	pos.StartCol = sp.StartCol
+	setEndFromList(pos, list)
 	return pos
 }
 
 // NewNodeNodeListPosition returns new Position
 func (b *Builder) NewNodeNodeListPosition(n ast.Vertex, list []ast.Vertex) *position.Position {
 	pos := b.pool.Get()
-
-	pos.StartLine = getNodeStartPos(n).startLine
-	pos.EndLine = getListEndPos(list).endLine
-	pos.StartPos = getNodeStartPos(n).startPos
-	pos.EndPos = getListEndPos(list).endPos
-	pos.StartCol = getNodeStartPos(n).startCol
-	pos.EndCol = getListEndPos(list).endCol
-
+	setStartFromNode(pos, n)
+	setEndFromList(pos, list)
 	return pos
 }
 
 // NewNodeListNodePosition returns new Position
 func (b *Builder) NewNodeListNodePosition(list []ast.Vertex, n ast.Vertex) *position.Position {
 	pos := b.pool.Get()
-
-	pos.StartLine = getListStartPos(list).startLine
-	pos.EndLine = getNodeEndPos(n).endLine
-	pos.StartPos = getListStartPos(list).startPos
-	pos.EndPos = getNodeEndPos(n).endPos
-	pos.StartCol = getListStartPos(list).startCol
-	pos.EndCol = getNodeEndPos(n).endCol
-
+	setStartFromList(pos, list)
+	setEndFromNode(pos, n)
 	return pos
 }
 
@@ -249,23 +216,17 @@ func (b *Builder) NewOptionalListTokensPosition(
 	endToken *token.Token,
 ) *position.Position {
 	pos := b.pool.Get()
-
+	ep := endToken.Position
 	if list == nil {
-		pos.StartLine = t.Position.StartLine
-		pos.EndLine = endToken.Position.EndLine
-		pos.StartPos = t.Position.StartPos
-		pos.EndPos = endToken.Position.EndPos
-		pos.StartCol = t.Position.StartCol
-		pos.EndCol = endToken.Position.EndCol
-
-		return pos
+		sp := t.Position
+		pos.StartLine = sp.StartLine
+		pos.StartPos = sp.StartPos
+		pos.StartCol = sp.StartCol
+	} else {
+		setStartFromList(pos, list)
 	}
-	pos.StartLine = getListStartPos(list).startLine
-	pos.EndLine = endToken.Position.EndLine
-	pos.StartPos = getListStartPos(list).startPos
-	pos.EndPos = endToken.Position.EndPos
-	pos.StartCol = getListStartPos(list).startCol
-	pos.EndCol = endToken.Position.EndCol
-
+	pos.EndLine = ep.EndLine
+	pos.EndPos = ep.EndPos
+	pos.EndCol = ep.EndCol
 	return pos
 }

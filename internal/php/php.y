@@ -14,9 +14,10 @@ import (
     node             ast.Vertex
     token            *token.Token
     list             []ast.Vertex
-    sep              delimited
-    hook             ast.PropertyHook
-    hooks            []ast.PropertyHook
+    sep              *delimited
+    tn               *tknNode
+    hook             *ast.PropertyHook
+    hooks            *propertyHookList
 }
 
 %token <token> T_INCLUDE
@@ -253,35 +254,39 @@ import (
 %type <node> top_statement name statement function_declaration_statement
 %type <node> class_declaration_statement trait_declaration_statement
 %type <node> interface_declaration_statement
-%type <node> const_decl inner_statement for_exprs non_empty_for_exprs
+%type <node> const_decl inner_statement
 %type <node> expr optional_expr
 %type <sep> parameter_list non_empty_parameter_list argument_list non_empty_argument_list const_list class_const_list ctor_arguments
+%type <sep> for_exprs non_empty_for_exprs non_empty_array_pair_list array_pair_list name_union name_list property_list
+%type <sep> lexical_var_list non_empty_lexical_var_list isset_variables
+%type <sep> non_empty_unprefixed_use_declarations unprefixed_use_declarations non_empty_inline_use_declarations inline_use_declarations use_declarations
+%type <sep> union_type union_type_without_static intersection_type intersection_type_without_static
+%type <sep> implements_list interface_extends_list expr_list_allow_comma non_empty_expr_list match_arm_list non_empty_match_arm_list catch_list attribute_group
+%type <tn> optional_return_type enum_case_expr enum_scalar_type extends_from
 %type <node> declare_statement finally_statement unset_variable variable
 %type <node> parameter argument expr_without_variable global_var_list global_var
 %type <node> static_var_list static_var class_statement trait_adaptation trait_precedence trait_alias
 %type <node> absolute_trait_method_reference trait_method_reference property echo_expr
 %type <node> new_expr anonymous_class class_name class_name_or_var class_name_reference simple_variable
-%type <node> internal_functions_in_yacc non_empty_array_pair_list array_pair_list
+%type <node> internal_functions_in_yacc
 %type <node> scalar lexical_var function_call member_name property_name
 %type <node> constant class_constant
 %type <node> dereferencable_scalar fully_dereferencable array_object_dereferencable
 %type <node> callable_expr callable_variable static_member new_variable
-%type <node> encaps_var encaps_var_offset echo_expr_list name_union name_list
-%type <node> if_stmt property_list
-%type <node> alt_if_stmt lexical_var_list non_empty_lexical_var_list isset_variables
+%type <node> encaps_var encaps_var_offset echo_expr_list
+%type <node> if_stmt
+%type <node> alt_if_stmt
 %type <node> if_stmt_without_else
 %type <node> group_use_declaration inline_use_declaration
-%type <node> use_declaration unprefixed_use_declaration non_empty_unprefixed_use_declarations
-%type <node> unprefixed_use_declarations non_empty_inline_use_declarations inline_use_declarations use_declarations
+%type <node> use_declaration unprefixed_use_declaration
 %type <node> class_const_decl
 %type <node> namespace_name namespace_declaration_name legacy_namespace_name
 %type <node> alt_if_stmt_without_else
 %type <node> array_pair possible_array_pair
 %type <node> isset_variable
 
-%type <node> type_expr type union_type union_element optional_return_type
-%type <node> type_expr_without_static type_without_static union_type_without_static union_element_without_static optional_type_without_static
-%type <node> intersection_type intersection_type_without_static
+%type <node> type_expr type union_element
+%type <node> type_expr_without_static type_without_static union_element_without_static optional_type_without_static
 
 %type <node> class_modifier
 %type <node> trait_adaptations
@@ -290,19 +295,15 @@ import (
 %type <node> foreach_statement for_statement while_statement
 %type <node> inline_function attributed_inline_function
 %type <node> unset_variables
-%type <node> extends_from
-%type <node> implements_list
-%type <node> interface_extends_list
 %type <node> lexical_vars
-%type <node> expr_list_allow_comma non_empty_expr_list
-%type <node> match match_arm match_arm_list non_empty_match_arm_list
-%type <node> catch_list catch
+%type <node> match match_arm
+%type <node> catch
 %type <node> property_modifier
 %type <token> optional_hook_final hook_params
 %type <hook> property_hook hook_tail
 %type <hooks> property_hook_list
-%type <node> attribute_decl attribute_group attribute
-%type <node> enum_declaration_statement enum_case_expr enum_scalar_type
+%type <node> attribute_decl attribute
+%type <node> enum_declaration_statement
 
 %type <node> member_modifier
 %type <node> foreach_variable
@@ -326,11 +327,12 @@ start:
             {
                 yylex.(*Parser).currentToken.Value = nil
 
-                yylex.(*Parser).rootNode = &ast.Root{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeListPosition($1),
-                    Stmts:  $1,
-                    EndTkn: yylex.(*Parser).currentToken,
-                }
+                b := yylex.(*Parser).builder
+                r := b.arena.roots.get()
+                r.Position = b.Pos.NewNodeListPosition($1)
+                r.Stmts = $1
+                r.EndTkn = yylex.(*Parser).currentToken
+                yylex.(*Parser).rootNode = r
             }
 ;
 
@@ -382,11 +384,7 @@ plain_variable:
 ;
 
 top_statement_list:
-        top_statement_list top_statement {
-                                           if $2 != nil {
-                                               $$ = append($1, $2)
-                                           }
-                                         }
+        top_statement_list top_statement { $$ = yylex.(*Parser).builder.AppendVertex($1, $2) }
     |   /* empty */                      { $$ = nil }
 ;
 
@@ -414,13 +412,13 @@ name:
 ;
 
 attribute_decl:
-         class_name                          { $$ = yylex.(*Parser).builder.NewAttribute($1, delimited{}) }
+         class_name                          { $$ = yylex.(*Parser).builder.NewAttribute($1, nil) }
     |    class_name argument_list            { $$ = yylex.(*Parser).builder.NewAttribute($1, $2) }
 ;
 
 attribute_group:
-         attribute_decl                      { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
-    |    attribute_group ',' attribute_decl  { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+         attribute_decl                      { $$ = yylex.(*Parser).builder.singleDelimited($1) }
+    |    attribute_group ',' attribute_decl  { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 attribute:
@@ -429,8 +427,8 @@ attribute:
 ;
 
 attributes:
-          attribute             { $$ = []ast.Vertex{$1} }
-    |     attributes attribute  { $$ = append($1, $2) }
+          attribute             { $$ = yylex.(*Parser).builder.SingleVertex($1) }
+    |     attributes attribute  { $$ = yylex.(*Parser).builder.AppendVertex($1, $2) }
 ;
 
 optional_attributes:
@@ -498,31 +496,31 @@ group_use_declaration:
 
 inline_use_declarations:
         non_empty_inline_use_declarations optional_comma
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, nil) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, nil) }
 ;
 
 non_empty_inline_use_declarations:
         non_empty_inline_use_declarations  ',' inline_use_declaration
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
     |   inline_use_declaration
-            { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+            { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 unprefixed_use_declarations:
       non_empty_unprefixed_use_declarations optional_comma
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, nil) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, nil) }
 ;
 
 non_empty_unprefixed_use_declarations:
         non_empty_unprefixed_use_declarations ',' unprefixed_use_declaration
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
     |   unprefixed_use_declaration
-            { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+            { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 use_declarations:
-        use_declarations ',' use_declaration  { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
-    |   use_declaration                       { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+        use_declarations ',' use_declaration  { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
+    |   use_declaration                       { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 inline_use_declaration:
@@ -546,16 +544,12 @@ use_declaration:
 ;
 
 const_list:
-        const_list ',' const_decl             { $$ = appendItem($1, $2, $3) }
-    |   const_decl                            { $$ = singleItem($1) }
+        const_list ',' const_decl             { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
+    |   const_decl                            { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 inner_statement_list:
-        inner_statement_list inner_statement  {
-                                                if $2 != nil {
-                                                    $$ = append($1, $2)
-                                                }
-                                              }
+        inner_statement_list inner_statement  { $$ = yylex.(*Parser).builder.AppendVertex($1, $2) }
     |   /* empty */                           { $$ = nil }
 ;
 
@@ -581,14 +575,7 @@ inner_statement:
 
 statement:
         '{' inner_statement_list '}'
-            {
-                $$ = &ast.StmtStmtList{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                    OpenCurlyBracketTkn:  $1,
-                    Stmts:                $2,
-                    CloseCurlyBracketTkn: $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewStmtList($1, $2, $3) }
     |   if_stmt
             {
                 $$ = $1
@@ -624,14 +611,14 @@ statement:
             {
                 $9.(*ast.StmtFor).ForTkn = $1
                 $9.(*ast.StmtFor).OpenParenthesisTkn = $2
-                $9.(*ast.StmtFor).Init = $3.(*ParserSeparatedList).Items
-                $9.(*ast.StmtFor).InitSeparatorTkns = $3.(*ParserSeparatedList).SeparatorTkns
+                $9.(*ast.StmtFor).Init = $3.getItems()
+                $9.(*ast.StmtFor).InitSeparatorTkns = $3.getSeps()
                 $9.(*ast.StmtFor).InitSemiColonTkn = $4
-                $9.(*ast.StmtFor).Cond = $5.(*ParserSeparatedList).Items
-                $9.(*ast.StmtFor).CondSeparatorTkns = $5.(*ParserSeparatedList).SeparatorTkns
+                $9.(*ast.StmtFor).Cond = $5.getItems()
+                $9.(*ast.StmtFor).CondSeparatorTkns = $5.getSeps()
                 $9.(*ast.StmtFor).CondSemiColonTkn = $6
-                $9.(*ast.StmtFor).Loop = $7.(*ParserSeparatedList).Items
-                $9.(*ast.StmtFor).LoopSeparatorTkns = $7.(*ParserSeparatedList).SeparatorTkns
+                $9.(*ast.StmtFor).Loop = $7.getItems()
+                $9.(*ast.StmtFor).LoopSeparatorTkns = $7.getSeps()
                 $9.(*ast.StmtFor).CloseParenthesisTkn = $8
                 $9.(*ast.StmtFor).Position = yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $9)
 
@@ -649,31 +636,26 @@ statement:
             }
     |   T_BREAK optional_expr ';'
             {
-                $$ = &ast.StmtBreak{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                    BreakTkn:     $1,
-                    Expr:         $2,
-                    SemiColonTkn: $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.breaks.get()
+                n.Position = b.Pos.NewTokensPosition($1, $3)
+                n.BreakTkn = $1
+                n.Expr = $2
+                n.SemiColonTkn = $3
+                $$ = n
             }
     |   T_CONTINUE optional_expr ';'
             {
-                $$ = &ast.StmtContinue{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                    ContinueTkn:  $1,
-                    Expr:         $2,
-                    SemiColonTkn: $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.continues.get()
+                n.Position = b.Pos.NewTokensPosition($1, $3)
+                n.ContinueTkn = $1
+                n.Expr = $2
+                n.SemiColonTkn = $3
+                $$ = n
             }
     |   T_RETURN optional_expr ';'
-            {
-                $$ = &ast.StmtReturn{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                    ReturnTkn:    $1,
-                    Expr:         $2,
-                    SemiColonTkn: $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewReturnStmt($1, $2, $3) }
     |   T_GLOBAL global_var_list ';'
             {
                 $2.(*ast.StmtGlobal).GlobalTkn = $1
@@ -700,11 +682,12 @@ statement:
             }
     |   T_INLINE_HTML
             {
-                $$ = &ast.StmtInlineHtml{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    InlineHtmlTkn: $1,
-                    Value:         $1.Value,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.inlineHtmls.get()
+                n.Position = b.Pos.NewTokenPosition($1)
+                n.InlineHtmlTkn = $1
+                n.Value = $1.Value
+                $$ = n
             }
     |   expr ';'
             {
@@ -712,16 +695,18 @@ statement:
             }
     |   T_UNSET '(' unset_variables optional_comma ')' ';'
             {
-                $3.(*ast.StmtUnset).UnsetTkn = $1
-                $3.(*ast.StmtUnset).OpenParenthesisTkn = $2
+                b := yylex.(*Parser).builder
+                u := $3.(*ast.StmtUnset)
+                u.UnsetTkn = $1
+                u.OpenParenthesisTkn = $2
                 if $4 != nil {
-                    $3.(*ast.StmtUnset).SeparatorTkns = append($3.(*ast.StmtUnset).SeparatorTkns, $4)
+                    u.SeparatorTkns = b.appendSep(u.SeparatorTkns, $4)
                 }
-                $3.(*ast.StmtUnset).CloseParenthesisTkn = $5
-                $3.(*ast.StmtUnset).SemiColonTkn = $6
-                $3.(*ast.StmtUnset).Position = yylex.(*Parser).builder.Pos.NewTokensPosition($1, $6)
+                u.CloseParenthesisTkn = $5
+                u.SemiColonTkn = $6
+                u.Position = b.Pos.NewTokensPosition($1, $6)
 
-                $$ = $3
+                $$ = u
             }
     |   T_FOREACH '(' expr T_AS foreach_variable ')' foreach_statement
             {
@@ -776,10 +761,11 @@ statement:
             }
     |   ';'
             {
-                $$ = &ast.StmtNop{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    SemiColonTkn: $1,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.nops.get()
+                n.Position = b.Pos.NewTokenPosition($1)
+                n.SemiColonTkn = $1
+                $$ = n
             }
     |   T_TRY '{' inner_statement_list '}' catch_list finally_statement
             {
@@ -812,8 +798,8 @@ statement:
             }
 
 catch_list:
-        /* empty */         { $$ = yylex.(*Parser).builder.NewEmptySeparatedList() }
-    |   catch_list catch    { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, nil, $2) }
+        /* empty */         { $$ = nil }
+    |   catch_list catch    { $$ = yylex.(*Parser).builder.appendDelimited($1, nil, $2) }
 ;
 
 catch:
@@ -822,8 +808,8 @@ catch:
 ;
 
 name_union:
-        name                { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
-    |   name_union '|' name { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+        name                { $$ = yylex.(*Parser).builder.singleDelimited($1) }
+    |   name_union '|' name { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 finally_statement:
@@ -846,16 +832,19 @@ finally_statement:
 unset_variables:
         unset_variable
             {
-                $$ = &ast.StmtUnset{
-                    Vars: []ast.Vertex{$1},
-                }
+                b := yylex.(*Parser).builder
+                u := b.arena.unsets.get()
+                u.Vars = b.SingleVertex($1)
+                $$ = u
             }
     |   unset_variables ',' unset_variable
             {
-                $1.(*ast.StmtUnset).Vars = append($1.(*ast.StmtUnset).Vars, $3)
-                $1.(*ast.StmtUnset).SeparatorTkns = append($1.(*ast.StmtUnset).SeparatorTkns, $2)
+                b := yylex.(*Parser).builder
+                u := $1.(*ast.StmtUnset)
+                u.Vars = b.AppendVertex(u.Vars, $3)
+                u.SeparatorTkns = b.appendSep(u.SeparatorTkns, $2)
 
-                $$ = $1
+                $$ = u
             }
 ;
 
@@ -892,8 +881,8 @@ optional_class_modifiers:
 ;
 
 class_modifiers:
-        class_modifier                 { $$ = []ast.Vertex{$1} }
-    |   class_modifiers class_modifier { $$ = append($1, $2) }
+        class_modifier                 { $$ = yylex.(*Parser).builder.SingleVertex($1) }
+    |   class_modifiers class_modifier { $$ = yylex.(*Parser).builder.AppendVertex($1, $2) }
 ;
 
 class_modifier:
@@ -928,11 +917,11 @@ enum_declaration_statement:
 
 enum_scalar_type:
         /* empty */   { $$ = nil }
-    |   ':' type      { $$ = yylex.(*Parser).builder.NewEnumType($1, $2) }
+    |   ':' type      { $$ = yylex.(*Parser).builder.newTknNode($1, $2) }
 
 enum_case_expr:
         /* empty */   { $$ = nil }
-    |   '=' expr      { $$ = yylex.(*Parser).builder.NewEnumExpr($1, $2) }
+    |   '=' expr      { $$ = yylex.(*Parser).builder.newTknNode($1, $2) }
 
 extends_from:
         /* empty */
@@ -941,11 +930,7 @@ extends_from:
             }
     |   T_EXTENDS name
             {
-                $$ = &ast.StmtClass{
-                    Position:   yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                    ExtendsTkn: $1,
-                    Extends:    $2,
-                }
+                $$ = yylex.(*Parser).builder.newTknNode($1, $2)
             }
 ;
 
@@ -956,12 +941,7 @@ interface_extends_list:
             }
     |   T_EXTENDS name_list
             {
-                $$ = &ast.StmtInterface{
-                    Position:             yylex.(*Parser).builder.Pos.NewTokenNodeListPosition($1, $2.(*ParserSeparatedList).Items),
-                    ExtendsTkn:           $1,
-                    Extends:              $2.(*ParserSeparatedList).Items,
-                    ExtendsSeparatorTkns: $2.(*ParserSeparatedList).SeparatorTkns,
-                };
+                $$ = yylex.(*Parser).builder.withDelimitedOpen($1, $2)
             }
 ;
 
@@ -972,12 +952,7 @@ implements_list:
             }
     |   T_IMPLEMENTS name_list
             {
-                $$ = &ast.StmtClass{
-                    Position:                yylex.(*Parser).builder.Pos.NewTokenNodeListPosition($1, $2.(*ParserSeparatedList).Items),
-                    ImplementsTkn:           $1,
-                    Implements:              $2.(*ParserSeparatedList).Items,
-                    ImplementsSeparatorTkns: $2.(*ParserSeparatedList).SeparatorTkns,
-                };
+                $$ = yylex.(*Parser).builder.withDelimitedOpen($1, $2)
             }
 ;
 
@@ -988,11 +963,12 @@ foreach_variable:
             }
     |   ampersand variable
             {
-                $$ = &ast.StmtForeach{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                    AmpersandTkn: $1,
-                    Var:          $2,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.foreaches.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $2)
+                n.AmpersandTkn = $1
+                n.Var = $2
+                $$ = n
             }
     |   T_LIST '(' array_pair_list ')'
             {
@@ -1000,8 +976,8 @@ foreach_variable:
                     Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
                     ListTkn:         $1,
                     OpenBracketTkn:  $2,
-                    Items:           $3.(*ParserSeparatedList).Items,
-                    SeparatorTkns:   $3.(*ParserSeparatedList).SeparatorTkns,
+                    Items:           $3.items,
+                    SeparatorTkns:   $3.seps,
                     CloseBracketTkn: $4,
                 }
             }
@@ -1010,8 +986,8 @@ foreach_variable:
                 $$ = &ast.ExprList{
                     Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
                     OpenBracketTkn:  $1,
-                    Items:           $2.(*ParserSeparatedList).Items,
-                    SeparatorTkns:   $2.(*ParserSeparatedList).SeparatorTkns,
+                    Items:           $2.items,
+                    SeparatorTkns:   $2.seps,
                     CloseBracketTkn: $3,
                 }
             }
@@ -1027,13 +1003,14 @@ for_statement:
             }
     |   ':' inner_statement_list T_ENDFOR ';'
             {
+                b := yylex.(*Parser).builder
+                sl := b.arena.stmtLists.get()
+                sl.Position = b.Pos.NewNodeListPosition($2)
+                sl.Stmts = $2
                 $$ = &ast.StmtFor{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
+                    Position: b.Pos.NewTokensPosition($1, $4),
                     ColonTkn: $1,
-                    Stmt: &ast.StmtStmtList{
-                        Position: yylex.(*Parser).builder.Pos.NewNodeListPosition($2),
-                        Stmts: $2,
-                    },
+                    Stmt: sl,
                     EndForTkn:    $3,
                     SemiColonTkn: $4,
                 }
@@ -1043,89 +1020,97 @@ for_statement:
 foreach_statement:
         statement
             {
-                $$ = &ast.StmtForeach{
-                    Position: yylex.(*Parser).builder.Pos.NewNodePosition($1),
-                    Stmt: $1,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.foreaches.get()
+                n.Position = b.Pos.NewNodePosition($1)
+                n.Stmt = $1
+                $$ = n
             }
     |   ':' inner_statement_list T_ENDFOREACH ';'
             {
-                $$ = &ast.StmtForeach{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
-                    ColonTkn: $1,
-                    Stmt: &ast.StmtStmtList{
-                        Position: yylex.(*Parser).builder.Pos.NewNodeListPosition($2),
-                        Stmts: $2,
-                    },
-                    EndForeachTkn: $3,
-                    SemiColonTkn:  $4,
-                }
+                b := yylex.(*Parser).builder
+                sl := b.arena.stmtLists.get()
+                sl.Position = b.Pos.NewNodeListPosition($2)
+                sl.Stmts = $2
+                n := b.arena.foreaches.get()
+                n.Position = b.Pos.NewTokensPosition($1, $4)
+                n.ColonTkn = $1
+                n.Stmt = sl
+                n.EndForeachTkn = $3
+                n.SemiColonTkn = $4
+                $$ = n
             }
 ;
 
 declare_statement:
         statement
             {
-                $$ = &ast.StmtDeclare{
-                    Position: yylex.(*Parser).builder.Pos.NewNodePosition($1),
-                    Stmt: $1,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.declares.get()
+                n.Position = b.Pos.NewNodePosition($1)
+                n.Stmt = $1
+                $$ = n
             }
     |   ':' inner_statement_list T_ENDDECLARE ';'
             {
-                $$ = &ast.StmtDeclare{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
-                    ColonTkn: $1,
-                    Stmt: &ast.StmtStmtList{
-                        Position: yylex.(*Parser).builder.Pos.NewNodeListPosition($2),
-                        Stmts: $2,
-                    },
-                    EndDeclareTkn: $3,
-                    SemiColonTkn:  $4,
-                }
+                b := yylex.(*Parser).builder
+                sl := b.arena.stmtLists.get()
+                sl.Position = b.Pos.NewNodeListPosition($2)
+                sl.Stmts = $2
+                n := b.arena.declares.get()
+                n.Position = b.Pos.NewTokensPosition($1, $4)
+                n.ColonTkn = $1
+                n.Stmt = sl
+                n.EndDeclareTkn = $3
+                n.SemiColonTkn = $4
+                $$ = n
             }
 ;
 
 switch_case_list:
         '{' case_list '}'
             {
-                $$ = &ast.StmtSwitch{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                    OpenCurlyBracketTkn:  $1,
-                    Cases:                $2,
-                    CloseCurlyBracketTkn: $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.switches.get()
+                n.Position = b.Pos.NewTokensPosition($1, $3)
+                n.OpenCurlyBracketTkn = $1
+                n.Cases = $2
+                n.CloseCurlyBracketTkn = $3
+                $$ = n
             }
     |   '{' ';' case_list '}'
             {
-                $$ = &ast.StmtSwitch{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
-                    OpenCurlyBracketTkn:  $1,
-                    CaseSeparatorTkn:     $2,
-                    Cases:                $3,
-                    CloseCurlyBracketTkn: $4,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.switches.get()
+                n.Position = b.Pos.NewTokensPosition($1, $4)
+                n.OpenCurlyBracketTkn = $1
+                n.CaseSeparatorTkn = $2
+                n.Cases = $3
+                n.CloseCurlyBracketTkn = $4
+                $$ = n
             }
     |   ':' case_list T_ENDSWITCH ';'
             {
-                $$ = &ast.StmtSwitch{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
-                    ColonTkn:     $1,
-                    Cases:        $2,
-                    EndSwitchTkn: $3,
-                    SemiColonTkn: $4,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.switches.get()
+                n.Position = b.Pos.NewTokensPosition($1, $4)
+                n.ColonTkn = $1
+                n.Cases = $2
+                n.EndSwitchTkn = $3
+                n.SemiColonTkn = $4
+                $$ = n
             }
     |   ':' ';' case_list T_ENDSWITCH ';'
             {
-                $$ = &ast.StmtSwitch{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $5),
-                    ColonTkn:         $1,
-                    CaseSeparatorTkn: $2,
-                    Cases:            $3,
-                    EndSwitchTkn:     $4,
-                    SemiColonTkn:     $5,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.switches.get()
+                n.Position = b.Pos.NewTokensPosition($1, $5)
+                n.ColonTkn = $1
+                n.CaseSeparatorTkn = $2
+                n.Cases = $3
+                n.EndSwitchTkn = $4
+                n.SemiColonTkn = $5
+                $$ = n
             }
 ;
 
@@ -1136,22 +1121,24 @@ case_list:
             }
     |   case_list T_CASE expr case_separator inner_statement_list
             {
-                $$ = append($1, &ast.StmtCase{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodeListPosition($2, $5),
-                    CaseTkn:          $2,
-                    Cond:             $3,
-                    CaseSeparatorTkn: $4,
-                    Stmts:            $5,
-                })
+                b := yylex.(*Parser).builder
+                n := b.arena.cases.get()
+                n.Position = b.Pos.NewTokenNodeListPosition($2, $5)
+                n.CaseTkn = $2
+                n.Cond = $3
+                n.CaseSeparatorTkn = $4
+                n.Stmts = $5
+                $$ = b.AppendVertex($1, n)
             }
     |   case_list T_DEFAULT case_separator inner_statement_list
             {
-                $$ = append($1, &ast.StmtDefault{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodeListPosition($2, $4),
-                    DefaultTkn:       $2,
-                    CaseSeparatorTkn: $3,
-                    Stmts:            $4,
-                })
+                b := yylex.(*Parser).builder
+                n := b.arena.defaults.get()
+                n.Position = b.Pos.NewTokenNodeListPosition($2, $4)
+                n.DefaultTkn = $2
+                n.CaseSeparatorTkn = $3
+                n.Stmts = $4
+                $$ = b.AppendVertex($1, n)
             }
 ;
 
@@ -1170,13 +1157,14 @@ while_statement:
             }
     |   ':' inner_statement_list T_ENDWHILE ';'
             {
+                b := yylex.(*Parser).builder
+                sl := b.arena.stmtLists.get()
+                sl.Position = b.Pos.NewNodeListPosition($2)
+                sl.Stmts = $2
                 $$ = &ast.StmtWhile{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
+                    Position: b.Pos.NewTokensPosition($1, $4),
                     ColonTkn: $1,
-                    Stmt: &ast.StmtStmtList{
-                        Position: yylex.(*Parser).builder.Pos.NewNodeListPosition($2),
-                        Stmts: $2,
-                    },
+                    Stmt: sl,
                     EndWhileTkn:  $3,
                     SemiColonTkn: $4,
                 }
@@ -1186,27 +1174,29 @@ while_statement:
 if_stmt_without_else:
         T_IF '(' expr ')' statement
             {
-                $$ = &ast.StmtIf{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $5),
-                    IfTkn:               $1,
-                    OpenParenthesisTkn:  $2,
-                    Cond:                $3,
-                    CloseParenthesisTkn: $4,
-                    Stmt:                $5,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.ifs.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $5)
+                n.IfTkn = $1
+                n.OpenParenthesisTkn = $2
+                n.Cond = $3
+                n.CloseParenthesisTkn = $4
+                n.Stmt = $5
+                $$ = n
             }
     |   if_stmt_without_else T_ELSEIF '(' expr ')' statement
             {
-                $1.(*ast.StmtIf).ElseIf = append($1.(*ast.StmtIf).ElseIf, &ast.StmtElseIf{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($2, $6),
-                    ElseIfTkn:           $2,
-                    OpenParenthesisTkn:  $3,
-                    Cond:                $4,
-                    CloseParenthesisTkn: $5,
-                    Stmt:                $6,
-                })
-
-                $1.(*ast.StmtIf).Position = yylex.(*Parser).builder.Pos.NewNodesPosition($1, $6)
+                b := yylex.(*Parser).builder
+                n := b.arena.elseIfs.get()
+                n.Position = b.Pos.NewTokenNodePosition($2, $6)
+                n.ElseIfTkn = $2
+                n.OpenParenthesisTkn = $3
+                n.Cond = $4
+                n.CloseParenthesisTkn = $5
+                n.Stmt = $6
+                ifStmt := $1.(*ast.StmtIf)
+                ifStmt.ElseIf = b.AppendVertex(ifStmt.ElseIf, n)
+                ifStmt.Position = b.Pos.NewNodesPosition($1, $6)
 
                 $$ = $1
             }
@@ -1219,13 +1209,14 @@ if_stmt:
             }
     |   if_stmt_without_else T_ELSE statement
             {
-                $1.(*ast.StmtIf).Else = &ast.StmtElse{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($2, $3),
-                    ElseTkn: $2,
-                    Stmt:    $3,
-                }
-
-                $1.(*ast.StmtIf).Position = yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3)
+                b := yylex.(*Parser).builder
+                e := b.arena.elses.get()
+                e.Position = b.Pos.NewTokenNodePosition($2, $3)
+                e.ElseTkn = $2
+                e.Stmt = $3
+                ifStmt := $1.(*ast.StmtIf)
+                ifStmt.Else = e
+                ifStmt.Position = b.Pos.NewNodesPosition($1, $3)
 
                 $$ = $1
             }
@@ -1234,33 +1225,36 @@ if_stmt:
 alt_if_stmt_without_else:
         T_IF '(' expr ')' ':' inner_statement_list
             {
-                $$ = &ast.StmtIf{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodeListPosition($1, $6),
-                    IfTkn:               $1,
-                    OpenParenthesisTkn:  $2,
-                    Cond:                $3,
-                    CloseParenthesisTkn: $4,
-                    ColonTkn:            $5,
-                    Stmt: &ast.StmtStmtList{
-                        Position: yylex.(*Parser).builder.Pos.NewNodeListPosition($6),
-                        Stmts: $6,
-                    },
-                }
+                b := yylex.(*Parser).builder
+                sl := b.arena.stmtLists.get()
+                sl.Position = b.Pos.NewNodeListPosition($6)
+                sl.Stmts = $6
+                n := b.arena.ifs.get()
+                n.Position = b.Pos.NewTokenNodeListPosition($1, $6)
+                n.IfTkn = $1
+                n.OpenParenthesisTkn = $2
+                n.Cond = $3
+                n.CloseParenthesisTkn = $4
+                n.ColonTkn = $5
+                n.Stmt = sl
+                $$ = n
             }
     |   alt_if_stmt_without_else T_ELSEIF '(' expr ')' ':' inner_statement_list
             {
-                $1.(*ast.StmtIf).ElseIf = append($1.(*ast.StmtIf).ElseIf, &ast.StmtElseIf{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodeListPosition($2, $7),
-                    ElseIfTkn:           $2,
-                    OpenParenthesisTkn:  $3,
-                    Cond:                $4,
-                    CloseParenthesisTkn: $5,
-                    ColonTkn:            $6,
-                    Stmt: &ast.StmtStmtList{
-                        Position: yylex.(*Parser).builder.Pos.NewNodeListPosition($7),
-                        Stmts: $7,
-                    },
-                })
+                b := yylex.(*Parser).builder
+                sl := b.arena.stmtLists.get()
+                sl.Position = b.Pos.NewNodeListPosition($7)
+                sl.Stmts = $7
+                n := b.arena.elseIfs.get()
+                n.Position = b.Pos.NewTokenNodeListPosition($2, $7)
+                n.ElseIfTkn = $2
+                n.OpenParenthesisTkn = $3
+                n.Cond = $4
+                n.CloseParenthesisTkn = $5
+                n.ColonTkn = $6
+                n.Stmt = sl
+                ifStmt := $1.(*ast.StmtIf)
+                ifStmt.ElseIf = b.AppendVertex(ifStmt.ElseIf, n)
 
                 $$ = $1
             }
@@ -1277,40 +1271,38 @@ alt_if_stmt:
             }
     |   alt_if_stmt_without_else T_ELSE ':' inner_statement_list T_ENDIF ';'
             {
-                $1.(*ast.StmtIf).Else = &ast.StmtElse{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodeListPosition($2, $4),
-                    ElseTkn:  $2,
-                    ColonTkn: $3,
-                    Stmt: &ast.StmtStmtList{
-                        Position: yylex.(*Parser).builder.Pos.NewNodeListPosition($4),
-                        Stmts: $4,
-                    },
-                }
-                $1.(*ast.StmtIf).EndIfTkn = $5
-                $1.(*ast.StmtIf).SemiColonTkn = $6
-                $1.(*ast.StmtIf).Position = yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $6)
+                b := yylex.(*Parser).builder
+                sl := b.arena.stmtLists.get()
+                sl.Position = b.Pos.NewNodeListPosition($4)
+                sl.Stmts = $4
+                e := b.arena.elses.get()
+                e.Position = b.Pos.NewTokenNodeListPosition($2, $4)
+                e.ElseTkn = $2
+                e.ColonTkn = $3
+                e.Stmt = sl
+                ifStmt := $1.(*ast.StmtIf)
+                ifStmt.Else = e
+                ifStmt.EndIfTkn = $5
+                ifStmt.SemiColonTkn = $6
+                ifStmt.Position = b.Pos.NewNodeTokenPosition($1, $6)
 
                 $$ = $1
             }
 ;
 
 parameter_list:
-        non_empty_parameter_list optional_comma        { $$ = appendItem($1, $2, nil) }
-    |   /* empty */                                    { $$ = delimited{} }
+        non_empty_parameter_list optional_comma        { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, nil) }
+    |   /* empty */                                    { $$ = nil }
 ;
 
 non_empty_parameter_list:
-        parameter                                      { $$ = singleItem($1) }
-    |   non_empty_parameter_list ',' parameter         { $$ = appendItem($1, $2, $3) }
+        parameter                                      { $$ = yylex.(*Parser).builder.singleDelimited($1) }
+    |   non_empty_parameter_list ',' parameter         { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 optional_property_modifiers:
          /* empty */                                   { $$ = nil }
-    |    optional_property_modifiers property_modifier {
-                                                            if $2 != nil {
-                                                                $$ = append($1, $2)
-                                                            }
-                                                        }
+    |    optional_property_modifiers property_modifier { $$ = yylex.(*Parser).builder.AppendVertex($1, $2) }
 ;
 
 property_modifier:
@@ -1368,29 +1360,29 @@ union_element_without_static:
 ;
 
 union_type:
-        union_element '|' union_element { $$ = yylex.(*Parser).builder.NewSeparatedListWithTwoElements($1, $2, $3) }
-    |   union_type '|' union_element    { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+        union_element '|' union_element { $$ = yylex.(*Parser).builder.twoDelimited($1, $2, $3) }
+    |   union_type '|' union_element    { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 union_type_without_static:
         union_element_without_static '|' union_element_without_static
-            { $$ = yylex.(*Parser).builder.NewSeparatedListWithTwoElements($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.twoDelimited($1, $2, $3) }
     |   union_type_without_static '|' union_element_without_static
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 intersection_type:
         type T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG type
-            { $$ = yylex.(*Parser).builder.NewSeparatedListWithTwoElements($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.twoDelimited($1, $2, $3) }
     |   intersection_type T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG type
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 intersection_type_without_static:
         type_expr_without_static T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG type_expr_without_static
-            { $$ = yylex.(*Parser).builder.NewSeparatedListWithTwoElements($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.twoDelimited($1, $2, $3) }
     |   intersection_type_without_static T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG type_expr_without_static
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 type_expr_without_static:
@@ -1406,20 +1398,20 @@ optional_type_without_static:
 ;
 
 optional_return_type:
-        /* empty */               { $$ = &ReturnType{} }
-    |   ':' type_expr             { $$ = yylex.(*Parser).builder.NewReturnType($1, $2) }
+        /* empty */               { $$ = nil }
+    |   ':' type_expr             { $$ = yylex.(*Parser).builder.newTknNode($1, $2) }
 ;
 
 argument_list:
-        '(' ')'                   { $$ = delimited{open: $1, close: $2} }
+        '(' ')'                   { $$ = yylex.(*Parser).builder.newDelimited($1, nil, $2) }
     |   '(' non_empty_argument_list optional_comma argument_close
                                   {
-                                      args := appendItem($2, $3, nil)
+                                      args := yylex.(*Parser).builder.appendDelimited($2, $3, nil)
                                       args.open = $1
                                       args.close = $4
                                       $$ = args
                                   }
-    |   '(' T_ELLIPSIS ')'        { $$ = delimited{open: $1, extra: $2, close: $3} }
+    |   '(' T_ELLIPSIS ')'        { $$ = yylex.(*Parser).builder.newDelimited($1, $2, $3) }
 ;
 
 argument_close:
@@ -1427,9 +1419,9 @@ argument_close:
 ;
 
 non_empty_argument_list:
-        argument                  { $$ = singleItem($1) }
+        argument                  { $$ = yylex.(*Parser).builder.singleDelimited($1) }
     |   non_empty_argument_list ',' argument
-                                  { $$ = appendItem($1, $2, $3) }
+                                  { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 argument:
@@ -1529,7 +1521,7 @@ static_var:
 ;
 
 class_statement_list:
-        class_statement_list class_statement { $$ = append($1, $2) }
+        class_statement_list class_statement { $$ = yylex.(*Parser).builder.AppendVertex($1, $2) }
     |   /* empty */                          { $$ = nil }
 ;
 
@@ -1538,40 +1530,22 @@ class_statement:
             { $$ = yylex.(*Parser).builder.NewPropertyList($1, $2, $3, $4, $5) }
     |   optional_attributes variable_modifiers optional_type_without_static plain_variable T_PROPERTY_HOOKS property_hook_list '}'
             {
-                prop := &ast.StmtProperty{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($4),
-                    Var: &ast.ExprVariable{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($4),
-                        Name: &ast.Identifier{
-                            Position:      yylex.(*Parser).builder.Pos.NewTokenPosition($4),
-                            IdentifierTkn: $4,
-                            Value:         $4.Value,
-                        },
-                    },
-                }
-                list := yylex.(*Parser).builder.NewPropertyList($1, $2, $3, yylex.(*Parser).builder.NewSeparatedList(prop), $7)
+                prop := yylex.(*Parser).builder.NewProperty($4, nil, nil)
+                list := yylex.(*Parser).builder.NewPropertyList($1, $2, $3, yylex.(*Parser).builder.singleDelimited(prop), $7)
                 list.Hooked = true
-                list.Hooks = $6
+                if $6 != nil {
+                    list.Hooks = $6.items
+                }
                 $$ = list
             }
     |   optional_attributes variable_modifiers optional_type_without_static plain_variable '=' expr T_PROPERTY_HOOKS property_hook_list '}'
             {
-                prop := &ast.StmtProperty{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($4, $6),
-                    Var: &ast.ExprVariable{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($4),
-                        Name: &ast.Identifier{
-                            Position:      yylex.(*Parser).builder.Pos.NewTokenPosition($4),
-                            IdentifierTkn: $4,
-                            Value:         $4.Value,
-                        },
-                    },
-                    EqualTkn: $5,
-                    Expr:     $6,
-                }
-                list := yylex.(*Parser).builder.NewPropertyList($1, $2, $3, yylex.(*Parser).builder.NewSeparatedList(prop), $9)
+                prop := yylex.(*Parser).builder.NewProperty($4, $5, $6)
+                list := yylex.(*Parser).builder.NewPropertyList($1, $2, $3, yylex.(*Parser).builder.singleDelimited(prop), $9)
                 list.Hooked = true
-                list.Hooks = $8
+                if $8 != nil {
+                    list.Hooks = $8.items
+                }
                 $$ = list
             }
     |   optional_attributes method_modifiers T_CONST class_const_list ';'
@@ -1580,12 +1554,12 @@ class_statement:
             { $$ = yylex.(*Parser).builder.NewClassMethod($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) }
     |   T_USE name_list trait_adaptations
             {
-                traitUse := &ast.StmtTraitUse{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $3),
-                    UseTkn:        $1,
-                    Traits:        $2.(*ParserSeparatedList).Items,
-                    SeparatorTkns: $2.(*ParserSeparatedList).SeparatorTkns,
-                }
+                b := yylex.(*Parser).builder
+                traitUse := b.arena.traitUses.get()
+                traitUse.Position = b.Pos.NewTokenNodePosition($1, $3)
+                traitUse.UseTkn = $1
+                traitUse.Traits = $2.getItems()
+                traitUse.SeparatorTkns = $2.getSeps()
 
                 switch n := $3.(type) {
                 case *TraitAdaptationList :
@@ -1603,17 +1577,18 @@ class_statement:
 ;
 
 name_list:
-        name               { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
-    |   name_list ',' name { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+        name               { $$ = yylex.(*Parser).builder.singleDelimited($1) }
+    |   name_list ',' name { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 trait_adaptations:
         ';'
             {
-                $$ = &ast.StmtNop{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    SemiColonTkn: $1,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.nops.get()
+                n.Position = b.Pos.NewTokenPosition($1)
+                n.SemiColonTkn = $1
+                $$ = n
             }
     |   '{' '}'
             {
@@ -1658,13 +1633,13 @@ trait_precedence:
         absolute_trait_method_reference T_INSTEADOF name_list
             {
                 $$ = &ast.StmtTraitUsePrecedence{
-                    Position:       yylex.(*Parser).builder.Pos.NewNodeNodeListPosition($1, $3.(*ParserSeparatedList).Items),
+                    Position:       yylex.(*Parser).builder.Pos.NewNodeNodeListPosition($1, $3.items),
                     Trait:          $1.(*TraitMethodRef).Trait,
                     DoubleColonTkn: $1.(*TraitMethodRef).DoubleColonTkn,
                     Method:         $1.(*TraitMethodRef).Method,
                     InsteadofTkn:   $2,
-                    Insteadof:      $3.(*ParserSeparatedList).Items,
-                    SeparatorTkns:  $3.(*ParserSeparatedList).SeparatorTkns,
+                    Insteadof:      $3.items,
+                    SeparatorTkns:  $3.seps,
                 }
             }
 ;
@@ -1766,25 +1741,19 @@ absolute_trait_method_reference:
 method_body:
         ';' /* abstract method */
             {
-                $$ = &ast.StmtNop{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    SemiColonTkn: $1,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.nops.get()
+                n.Position = b.Pos.NewTokenPosition($1)
+                n.SemiColonTkn = $1
+                $$ = n
             }
     |   '{' inner_statement_list '}'
-            {
-                $$ = &ast.StmtStmtList{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                    OpenCurlyBracketTkn:  $1,
-                    Stmts:                $2,
-                    CloseCurlyBracketTkn: $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewStmtList($1, $2, $3) }
 ;
 
 variable_modifiers:
         non_empty_member_modifiers { $$ = $1 }
-    |   T_VAR                      { $$ = []ast.Vertex{yylex.(*Parser).builder.NewIdentifier($1)} }
+    |   T_VAR                      { $$ = yylex.(*Parser).builder.SingleVertex(yylex.(*Parser).builder.NewIdentifier($1)) }
 ;
 
 method_modifiers:
@@ -1793,16 +1762,8 @@ method_modifiers:
 ;
 
 non_empty_member_modifiers:
-        member_modifier                            {
-                                                       if $1 != nil {
-                                                           $$ = []ast.Vertex{$1}
-                                                       }
-                                                   }
-    |   non_empty_member_modifiers member_modifier {
-                                                       if $2 != nil {
-                                                           $$ = append($1, $2)
-                                                       }
-                                                   }
+        member_modifier                            { $$ = yylex.(*Parser).builder.SingleVertex($1) }
+    |   non_empty_member_modifiers member_modifier { $$ = yylex.(*Parser).builder.AppendVertex($1, $2) }
 ;
 
 member_modifier:
@@ -1819,8 +1780,8 @@ member_modifier:
 ;
 
 property_hook_list:
-        property_hook                    { $$ = []ast.PropertyHook{$1} }
-    |   property_hook_list property_hook { $$ = append($1, $2) }
+        property_hook                    { $$ = yylex.(*Parser).builder.singleHookList($1) }
+    |   property_hook_list property_hook { $$ = yylex.(*Parser).builder.appendHookList($1, $2) }
 ;
 
 property_hook:
@@ -1839,113 +1800,56 @@ hook_params:
 ;
 
 hook_tail:
-        ';'                                 { $$ = ast.PropertyHook{Kind: ast.PropertyHookSemi} }
-    |   T_DOUBLE_ARROW expr ';'             { $$ = ast.PropertyHook{Kind: ast.PropertyHookShort, Body: $2} }
-    |   '{' inner_statement_list '}'        { $$ = ast.PropertyHook{Kind: ast.PropertyHookBlock, Stmts: $2} }
+        ';'                                 { $$ = &ast.PropertyHook{Kind: ast.PropertyHookSemi} }
+    |   T_DOUBLE_ARROW expr ';'             { $$ = &ast.PropertyHook{Kind: ast.PropertyHookShort, Body: $2} }
+    |   '{' inner_statement_list '}'        { $$ = &ast.PropertyHook{Kind: ast.PropertyHookBlock, Stmts: $2} }
 ;
 
 property_list:
-        property_list ',' property { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
-    |   property                   { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+        property_list ',' property { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
+    |   property                   { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 property:
         plain_variable backup_doc_comment
-            {
-                $$ = &ast.StmtProperty{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    Var: &ast.ExprVariable{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                        Name: &ast.Identifier{
-                            Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                            IdentifierTkn: $1,
-                            Value:         $1.Value,
-                        },
-                    },
-                    Expr: nil,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewProperty($1, nil, nil) }
     |   plain_variable '=' expr backup_doc_comment
-            {
-                $$ = &ast.StmtProperty{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $3),
-                    Var: &ast.ExprVariable{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                        Name: &ast.Identifier{
-                            Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                            IdentifierTkn: $1,
-                            Value:         $1.Value,
-                        },
-                    },
-                    EqualTkn: $2,
-                    Expr:     $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewProperty($1, $2, $3) }
 ;
 
 class_const_list:
-        class_const_list ',' class_const_decl { $$ = appendItem($1, $2, $3) }
-    |   class_const_decl                      { $$ = singleItem($1) }
+        class_const_list ',' class_const_decl { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
+    |   class_const_decl                      { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 class_const_decl:
         identifier_ex '=' expr backup_doc_comment
-            {
-                $$ = &ast.StmtConstant{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $3),
-                    Name: &ast.Identifier{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                        IdentifierTkn: $1,
-                        Value:         $1.Value,
-                    },
-                    EqualTkn: $2,
-                    Expr:     $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewConstant($1, $2, $3) }
     |   type_expr_without_static identifier_ex '=' expr backup_doc_comment
-            {
-                $$ = &ast.StmtConstant{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($2, $4),
-                    Name: &ast.Identifier{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($2),
-                        IdentifierTkn: $2,
-                        Value:         $2.Value,
-                    },
-                    EqualTkn: $3,
-                    Expr:     $4,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewConstant($2, $3, $4) }
 ;
 
 const_decl:
         identifier '=' expr backup_doc_comment
-            {
-                $$ = &ast.StmtConstant{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $3),
-                    Name: &ast.Identifier{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                        IdentifierTkn: $1,
-                        Value:         $1.Value,
-                    },
-                    EqualTkn: $2,
-                    Expr:     $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewConstant($1, $2, $3) }
 ;
 
 echo_expr_list:
         echo_expr_list ',' echo_expr
             {
-                $1.(*ast.StmtEcho).Exprs = append($1.(*ast.StmtEcho).Exprs, $3)
-                $1.(*ast.StmtEcho).SeparatorTkns = append($1.(*ast.StmtEcho).SeparatorTkns, $2)
+                b := yylex.(*Parser).builder
+                e := $1.(*ast.StmtEcho)
+                e.Exprs = b.AppendVertex(e.Exprs, $3)
+                e.SeparatorTkns = b.appendSep(e.SeparatorTkns, $2)
 
-                $$ = $1
+                $$ = e
             }
     |   echo_expr
             {
-                $$ = &ast.StmtEcho{
-                    Exprs: []ast.Vertex{$1},
-                }
+                b := yylex.(*Parser).builder
+                e := b.arena.echos.get()
+                e.Exprs = b.SingleVertex($1)
+                $$ = e
             }
 ;
 
@@ -1954,13 +1858,13 @@ echo_expr:
 ;
 
 for_exprs:
-        /* empty */                  { $$ = &ParserSeparatedList{} }
+        /* empty */                  { $$ = nil }
     |   non_empty_for_exprs          { $$ = $1 }
 ;
 
 non_empty_for_exprs:
-        non_empty_for_exprs ',' expr { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
-    |   expr                         { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+        non_empty_for_exprs ',' expr { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
+    |   expr                         { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 anonymous_class:
@@ -1974,34 +1878,9 @@ anonymous_class:
 
 new_expr:
         T_NEW class_name_reference ctor_arguments
-            {
-                if $3.open != nil {
-                    $$ = &ast.ExprNew{
-                        Position:            yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3.close),
-                        NewTkn:              $1,
-                        Class:               $2,
-                        OpenParenthesisTkn:  $3.open,
-                        Args:                $3.items,
-                        SeparatorTkns:       $3.seps,
-                        EllipsisTkn:         $3.extra,
-                        CloseParenthesisTkn: $3.close,
-                    }
-                } else {
-                    $$ = &ast.ExprNew{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                        NewTkn: $1,
-                        Class:  $2,
-                    }
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewNew($1, $2, $3) }
     |   T_NEW anonymous_class
-            {
-                $$ = &ast.ExprNew{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                    NewTkn: $1,
-                    Class:  $2,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewNew($1, $2, nil) }
     |   new_expr T_OBJECT_OPERATOR property_name argument_list
             { $$ = yylex.(*Parser).builder.NewMethodCall($1, $2, $3, $4) }
     |   new_expr T_OBJECT_OPERATOR property_name
@@ -2011,38 +1890,19 @@ new_expr:
     |   new_expr T_NULLSAFE_OBJECT_OPERATOR property_name
             { $$ = yylex.(*Parser).builder.NewNullsafePropertyFetch($1, $2, $3) }
     |   new_expr '[' optional_expr ']'
-            {
-                $$ = &ast.ExprArrayDimFetch{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $4),
-                    Var:             $1,
-                    OpenBracketTkn:  $2,
-                    Dim:             $3,
-                    CloseBracketTkn: $4,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewArrayDimFetch($1, $2, $3, $4) }
     |   new_expr T_PAAMAYIM_NEKUDOTAYIM identifier_ex
-            {
-                $$ = &ast.ExprClassConstFetch{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $3),
-                    Class:          $1,
-                    DoubleColonTkn: $2,
-                    Const: &ast.Identifier{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($3),
-                        IdentifierTkn: $3,
-                        Value:         $3.Value,
-                    },
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewClassConstFetchIdent($1, $2, $3) }
 ;
 
 expr_list_allow_comma:
         non_empty_expr_list optional_comma
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, nil) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, nil) }
 ;
 
 non_empty_expr_list:
-        non_empty_expr_list ',' expr { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
-    |   expr                         { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+        non_empty_expr_list ',' expr { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
+    |   expr                         { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 match:
@@ -2052,16 +1912,16 @@ match:
 
 match_arm_list:
         /* empty */
-            { $$ = nil; }
+            { $$ = nil }
     |   non_empty_match_arm_list optional_comma
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, nil) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, nil) }
 ;
 
 non_empty_match_arm_list:
         match_arm
-            { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+            { $$ = yylex.(*Parser).builder.singleDelimited($1) }
     |   non_empty_match_arm_list ',' match_arm
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 match_arm:
@@ -2074,44 +1934,27 @@ match_arm:
 expr_without_variable:
         T_LIST '(' array_pair_list ')' '=' expr
             {
-                $$ = &ast.ExprAssign{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $6),
-                    Var: &ast.ExprList{
-                        Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
-                        ListTkn:         $1,
-                        OpenBracketTkn:  $2,
-                        Items:           $3.(*ParserSeparatedList).Items,
-                        SeparatorTkns:   $3.(*ParserSeparatedList).SeparatorTkns,
-                        CloseBracketTkn: $4,
-                    },
-                    EqualTkn: $5,
-                    Expr:     $6,
-                }
+                $$ = yylex.(*Parser).builder.NewAssign(&ast.ExprList{
+                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
+                    ListTkn:         $1,
+                    OpenBracketTkn:  $2,
+                    Items:           $3.items,
+                    SeparatorTkns:   $3.seps,
+                    CloseBracketTkn: $4,
+                }, $5, $6)
             }
     |   '[' array_pair_list ']' '=' expr
             {
-                $$ = &ast.ExprAssign{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $5),
-                    Var: &ast.ExprList{
-                        Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                        OpenBracketTkn:  $1,
-                        Items:           $2.(*ParserSeparatedList).Items,
-                        SeparatorTkns:   $2.(*ParserSeparatedList).SeparatorTkns,
-                        CloseBracketTkn: $3,
-                    },
-                    EqualTkn: $4,
-                    Expr:     $5,
-                }
+                $$ = yylex.(*Parser).builder.NewAssign(&ast.ExprList{
+                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
+                    OpenBracketTkn:  $1,
+                    Items:           $2.items,
+                    SeparatorTkns:   $2.seps,
+                    CloseBracketTkn: $3,
+                }, $4, $5)
             }
     |   variable '=' expr
-            {
-                $$ = &ast.ExprAssign{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Var:      $1,
-                    EqualTkn: $2,
-                    Expr:     $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewAssign($1, $2, $3) }
     |   variable '=' ampersand expr
             {
                 $$ = &ast.ExprAssignReference{
@@ -2155,7 +1998,7 @@ expr_without_variable:
                 // and PHP 8.6 partial application. `clone($expr)` without a
                 // comma still parses through T_CLONE expr because yacc
                 // prefers shifting ')' into the bracket expression.
-                args := appendItem($3, $4, nil)
+                args := yylex.(*Parser).builder.appendDelimited($3, $4, nil)
                 $$ = &ast.ExprClone{
                     Position:            yylex.(*Parser).builder.Pos.NewTokensPosition($1, $5),
                     CloneTkn:            $1,
@@ -2167,12 +2010,13 @@ expr_without_variable:
             }
     |   variable T_PLUS_EQUAL expr
             {
-                $$ = &ast.ExprAssignPlus{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Var:      $1,
-                    EqualTkn: $2,
-                    Expr:     $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.assignPluses.get()
+                n.Position = b.Pos.NewNodesPosition($1, $3)
+                n.Var = $1
+                n.EqualTkn = $2
+                n.Expr = $3
+                $$ = n
             }
     |   variable T_MINUS_EQUAL expr
             {
@@ -2212,12 +2056,13 @@ expr_without_variable:
             }
     |   variable T_CONCAT_EQUAL expr
             {
-                $$ = &ast.ExprAssignConcat{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Var:      $1,
-                    EqualTkn: $2,
-                    Expr:     $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.assignConcats.get()
+                n.Position = b.Pos.NewNodesPosition($1, $3)
+                n.Var = $1
+                n.EqualTkn = $2
+                n.Expr = $3
+                $$ = n
             }
     |   variable T_MOD_EQUAL expr
             {
@@ -2275,20 +2120,22 @@ expr_without_variable:
             }
     |   variable T_COALESCE_EQUAL expr
             {
-                $$ = &ast.ExprAssignCoalesce{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Var:      $1,
-                    EqualTkn: $2,
-                    Expr:     $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.assignCoalesces.get()
+                n.Position = b.Pos.NewNodesPosition($1, $3)
+                n.Var = $1
+                n.EqualTkn = $2
+                n.Expr = $3
+                $$ = n
             }
     |   variable T_INC
             {
-                $$ = &ast.ExprPostInc{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $2),
-                    Var:    $1,
-                    IncTkn: $2,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.postIncs.get()
+                n.Position = b.Pos.NewNodeTokenPosition($1, $2)
+                n.Var = $1
+                n.IncTkn = $2
+                $$ = n
             }
     |   T_INC variable
             {
@@ -2396,22 +2243,16 @@ expr_without_variable:
                 }
             }
     |   expr '.' expr
-            {
-                $$ = &ast.ExprBinaryConcat{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Left:  $1,
-                    OpTkn: $2,
-                    Right: $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewBinaryConcat($1, $2, $3) }
     |   expr '+' expr
             {
-                $$ = &ast.ExprBinaryPlus{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Left:  $1,
-                    OpTkn: $2,
-                    Right: $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.binPluses.get()
+                n.Position = b.Pos.NewNodesPosition($1, $3)
+                n.Left = $1
+                n.OpTkn = $2
+                n.Right = $3
+                $$ = n
             }
     |   expr '-' expr
             {
@@ -2424,12 +2265,13 @@ expr_without_variable:
             }
     |   expr '*' expr
             {
-                $$ = &ast.ExprBinaryMul{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Left:  $1,
-                    OpTkn: $2,
-                    Right: $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.binMuls.get()
+                n.Position = b.Pos.NewNodesPosition($1, $3)
+                n.Left = $1
+                n.OpTkn = $2
+                n.Right = $3
+                $$ = n
             }
     |   expr T_POW expr
             {
@@ -2494,11 +2336,12 @@ expr_without_variable:
             }
     |   '!' expr
             {
-                $$ = &ast.ExprBooleanNot{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                    ExclamationTkn: $1,
-                    Expr:           $2,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.boolNots.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $2)
+                n.ExclamationTkn = $1
+                n.Expr = $2
+                $$ = n
             }
     |   '~' expr
             {
@@ -2509,22 +2352,16 @@ expr_without_variable:
                 }
             }
     |   expr T_IS_IDENTICAL expr
-            {
-                $$ = &ast.ExprBinaryIdentical{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Left:  $1,
-                    OpTkn: $2,
-                    Right: $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewBinaryIdentical($1, $2, $3) }
     |   expr T_IS_NOT_IDENTICAL expr
             {
-                $$ = &ast.ExprBinaryNotIdentical{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Left:  $1,
-                    OpTkn: $2,
-                    Right: $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.binNotIdenticals.get()
+                n.Position = b.Pos.NewNodesPosition($1, $3)
+                n.Left = $1
+                n.OpTkn = $2
+                n.Right = $3
+                $$ = n
             }
     |   expr T_IS_EQUAL expr
             {
@@ -2573,12 +2410,13 @@ expr_without_variable:
             }
     |   expr T_IS_GREATER_OR_EQUAL expr
             {
-                $$ = &ast.ExprBinaryGreaterOrEqual{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Left:  $1,
-                    OpTkn: $2,
-                    Right: $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.binGreaterOrEquals.get()
+                n.Position = b.Pos.NewNodesPosition($1, $3)
+                n.Left = $1
+                n.OpTkn = $2
+                n.Right = $3
+                $$ = n
             }
     |   expr T_SPACESHIP expr
             {
@@ -2599,14 +2437,7 @@ expr_without_variable:
                 }
             }
     |   '(' expr ')'
-            {
-                $$ = &ast.ExprBrackets{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                    OpenParenthesisTkn:  $1,
-                    Expr:                $2,
-                    CloseParenthesisTkn: $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewBracket($1, $2, $3) }
     |   new_expr
             {
                 $$ = $1
@@ -2617,33 +2448,36 @@ expr_without_variable:
             }
     |   expr '?' expr ':' expr
             {
-                $$ = &ast.ExprTernary{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $5),
-                    Cond:        $1,
-                    QuestionTkn: $2,
-                    IfTrue:      $3,
-                    ColonTkn:    $4,
-                    IfFalse:     $5,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.ternaries.get()
+                n.Position = b.Pos.NewNodesPosition($1, $5)
+                n.Cond = $1
+                n.QuestionTkn = $2
+                n.IfTrue = $3
+                n.ColonTkn = $4
+                n.IfFalse = $5
+                $$ = n
             }
     |   expr '?' ':' expr
             {
-                $$ = &ast.ExprTernary{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $4),
-                    Cond:        $1,
-                    QuestionTkn: $2,
-                    ColonTkn:    $3,
-                    IfFalse:     $4,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.ternaries.get()
+                n.Position = b.Pos.NewNodesPosition($1, $4)
+                n.Cond = $1
+                n.QuestionTkn = $2
+                n.ColonTkn = $3
+                n.IfFalse = $4
+                $$ = n
             }
     |   expr T_COALESCE expr
             {
-                $$ = &ast.ExprBinaryCoalesce{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Left:  $1,
-                    OpTkn: $2,
-                    Right: $3,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.binCoalesces.get()
+                n.Position = b.Pos.NewNodesPosition($1, $3)
+                n.Left = $1
+                n.OpTkn = $2
+                n.Right = $3
+                $$ = n
             }
     |   expr T_PIPE expr
             {
@@ -2668,19 +2502,21 @@ expr_without_variable:
             }
     |   T_DOUBLE_CAST expr
             {
-                $$ = &ast.ExprCastDouble{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                    CastTkn: $1,
-                    Expr:    $2,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.castDoubles.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $2)
+                n.CastTkn = $1
+                n.Expr = $2
+                $$ = n
             }
     |   T_STRING_CAST expr
             {
-                $$ = &ast.ExprCastString{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                    CastTkn: $1,
-                    Expr:    $2,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.castStrings.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $2)
+                n.CastTkn = $1
+                n.Expr = $2
+                $$ = n
             }
     |   T_ARRAY_CAST expr
             {
@@ -2727,7 +2563,7 @@ expr_without_variable:
                 // Before PHP 8.4 exit only accepts `exit`, `exit()` and
                 // `exit(expr)`; the general argument list arrived with
                 // first-class callable support for exit in PHP 8.4.
-                if !yylex.(*Parser).versionAtLeast(8, 4) {
+                if !yylex.(*Parser).versionAtLeast(8, 4) && $2 != nil {
                     bad := $2.extra != nil || len($2.items) > 1 ||
                         (len($2.items) > 0 && len($2.seps) >= len($2.items))
                     if !bad && len($2.items) == 1 {
@@ -2746,7 +2582,7 @@ expr_without_variable:
                     ExitTkn: $1,
                 }
 
-                if $2.open == nil {
+                if $2 == nil || $2.open == nil {
                     exit.Position = yylex.(*Parser).builder.Pos.NewTokenPosition($1)
                 } else {
                     exit.Position            = yylex.(*Parser).builder.Pos.NewTokensPosition($1, $2.close)
@@ -2805,36 +2641,40 @@ expr_without_variable:
             }
     |   T_YIELD
             {
-                $$ = &ast.ExprYield{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    YieldTkn: $1,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.yields.get()
+                n.Position = b.Pos.NewTokenPosition($1)
+                n.YieldTkn = $1
+                $$ = n
             }
     |   T_YIELD expr
             {
-                $$ = &ast.ExprYield{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                    YieldTkn: $1,
-                    Val:      $2,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.yields.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $2)
+                n.YieldTkn = $1
+                n.Val = $2
+                $$ = n
             }
     |   T_YIELD expr T_DOUBLE_ARROW expr
             {
-                $$ = &ast.ExprYield{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $4),
-                    YieldTkn:       $1,
-                    Key:            $2,
-                    DoubleArrowTkn: $3,
-                    Val:            $4,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.yields.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $4)
+                n.YieldTkn = $1
+                n.Key = $2
+                n.DoubleArrowTkn = $3
+                n.Val = $4
+                $$ = n
             }
     |   T_YIELD_FROM expr
             {
-                $$ = &ast.ExprYieldFrom{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $2),
-                    YieldFromTkn: $1,
-                    Expr:         $2,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.yieldFroms.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $2)
+                n.YieldFromTkn = $1
+                n.Expr = $2
+                $$ = n
             }
     |   T_THROW expr
             {
@@ -2885,11 +2725,11 @@ inline_function:
                 closure.FunctionTkn          = $1
                 closure.AmpersandTkn         = $2
                 closure.OpenParenthesisTkn   = $4
-                closure.Params               = $5.items
-                closure.SeparatorTkns        = $5.seps
+                closure.Params               = $5.getItems()
+                closure.SeparatorTkns        = $5.getSeps()
                 closure.CloseParenthesisTkn  = $6
-                closure.ColonTkn             = $8.(*ReturnType).ColonTkn
-                closure.ReturnType           = $8.(*ReturnType).Type
+                closure.ColonTkn             = $8.getTkn()
+                closure.ReturnType           = $8.getNode()
                 closure.OpenCurlyBracketTkn  = $9
                 closure.Stmts                = $10
                 closure.CloseCurlyBracketTkn = $11
@@ -2898,19 +2738,20 @@ inline_function:
             }
     |   T_FN optional_ref '(' parameter_list ')' optional_return_type backup_doc_comment T_DOUBLE_ARROW expr %prec T_THROW
             {
-                $$ = &ast.ExprArrowFunction{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition($1, $9),
-                    FnTkn:               $1,
-                    AmpersandTkn:        $2,
-                    OpenParenthesisTkn:  $3,
-                    Params:              $4.items,
-                    SeparatorTkns:       $4.seps,
-                    CloseParenthesisTkn: $5,
-                    ColonTkn:            $6.(*ReturnType).ColonTkn,
-                    ReturnType:          $6.(*ReturnType).Type,
-                    DoubleArrowTkn:      $8,
-                    Expr:                $9,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.arrowFuncs.get()
+                n.Position = b.Pos.NewTokenNodePosition($1, $9)
+                n.FnTkn = $1
+                n.AmpersandTkn = $2
+                n.OpenParenthesisTkn = $3
+                n.Params = $4.getItems()
+                n.SeparatorTkns = $4.getSeps()
+                n.CloseParenthesisTkn = $5
+                n.ColonTkn = $6.getTkn()
+                n.ReturnType = $6.getNode()
+                n.DoubleArrowTkn = $8
+                n.Expr = $9
+                $$ = n
             }
 ;
 
@@ -2926,20 +2767,20 @@ lexical_vars:
                 $$ = &ast.ExprClosure{
                     UseTkn:                 $1,
                     UseOpenParenthesisTkn:  $2,
-                    Uses:                   $3.(*ParserSeparatedList).Items,
-                    UseSeparatorTkns:       $3.(*ParserSeparatedList).SeparatorTkns,
+                    Uses:                   $3.items,
+                    UseSeparatorTkns:       $3.seps,
                     UseCloseParenthesisTkn: $4,
                 }
             }
 ;
 
 lexical_var_list:
-       non_empty_lexical_var_list optional_comma   { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, nil) }
+       non_empty_lexical_var_list optional_comma   { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, nil) }
 ;
 
 non_empty_lexical_var_list:
-        non_empty_lexical_var_list ',' lexical_var { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
-    |   lexical_var                                { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+        non_empty_lexical_var_list ',' lexical_var { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
+    |   lexical_var                                { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 lexical_var:
@@ -2976,51 +2817,11 @@ lexical_var:
 
 function_call:
         name argument_list
-            {
-                $$ = &ast.ExprFunctionCall{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $2.close),
-                    Function:            $1,
-                    OpenParenthesisTkn:  $2.open,
-                    Args:                $2.items,
-                    SeparatorTkns:       $2.seps,
-                    EllipsisTkn:         $2.extra,
-                    CloseParenthesisTkn: $2.close,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewFunctionCall($1, $2) }
     |   class_name_or_var T_PAAMAYIM_NEKUDOTAYIM member_name argument_list
-            {
-                staticCall := &ast.ExprStaticCall{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $4.close),
-                    Class:               $1,
-                    DoubleColonTkn:      $2,
-                    Call:                $3,
-                    OpenParenthesisTkn:  $4.open,
-                    Args:                $4.items,
-                    SeparatorTkns:       $4.seps,
-                    EllipsisTkn:         $4.extra,
-                    CloseParenthesisTkn: $4.close,
-                }
-
-                if brackets, ok := $3.(*ParserBrackets); ok {
-                    staticCall.OpenCurlyBracketTkn  = brackets.OpenBracketTkn
-                    staticCall.Call                 = brackets.Child
-                    staticCall.CloseCurlyBracketTkn = brackets.CloseBracketTkn
-                }
-
-                $$ = staticCall
-            }
+            { $$ = yylex.(*Parser).builder.NewStaticCall($1, $2, $3, $4) }
     |   callable_expr argument_list
-            {
-                $$ = &ast.ExprFunctionCall{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $2.close),
-                    Function:            $1,
-                    OpenParenthesisTkn:  $2.open,
-                    Args:                $2.items,
-                    SeparatorTkns:       $2.seps,
-                    EllipsisTkn:         $2.extra,
-                    CloseParenthesisTkn: $2.close,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewFunctionCall($1, $2) }
 ;
 
 class_name_or_var:
@@ -3061,40 +2862,17 @@ backticks_expr:
 ;
 
 ctor_arguments:
-        /* empty */   { $$ = delimited{} }
+        /* empty */   { $$ = nil }
     |   argument_list { $$ = $1 }
 ;
 
 dereferencable_scalar:
     T_ARRAY '(' array_pair_list ')'
-            {
-                $$ = &ast.ExprArray{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
-                    ArrayTkn:        $1,
-                    OpenBracketTkn:  $2,
-                    Items:           $3.(*ParserSeparatedList).Items,
-                    SeparatorTkns:   $3.(*ParserSeparatedList).SeparatorTkns,
-                    CloseBracketTkn: $4,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewArray($1, $2, $3, $4) }
     |   '[' array_pair_list ']'
-            {
-                $$ = &ast.ExprArray{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $3),
-                    OpenBracketTkn:  $1,
-                    Items:           $2.(*ParserSeparatedList).Items,
-                    SeparatorTkns:   $2.(*ParserSeparatedList).SeparatorTkns,
-                    CloseBracketTkn: $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewArray(nil, $1, $2, $3) }
     |   T_CONSTANT_ENCAPSED_STRING
-            {
-                $$ = &ast.ScalarString{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    StringTkn: $1,
-                    Value:     $1.Value,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewScalarString($1) }
     |   '"' encaps_list '"'
             {
                 $$ = &ast.ScalarEncapsed{
@@ -3108,21 +2886,9 @@ dereferencable_scalar:
 
 scalar:
         T_LNUMBER
-            {
-                $$ = &ast.ScalarLnumber{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    NumberTkn: $1,
-                    Value:     $1.Value,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewScalarLnumber($1) }
     |   T_DNUMBER
-            {
-                $$ = &ast.ScalarDnumber{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    NumberTkn: $1,
-                    Value:     $1.Value,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewScalarDnumber($1) }
     |   T_START_HEREDOC T_ENCAPSED_AND_WHITESPACE T_END_HEREDOC
             {
                 $$ = &ast.ScalarHeredoc{
@@ -3162,18 +2928,7 @@ scalar:
 
 class_constant:
         class_name_or_var T_PAAMAYIM_NEKUDOTAYIM identifier_ex
-            {
-                $$ = &ast.ExprClassConstFetch{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $3),
-                    Class:          $1,
-                    DoubleColonTkn: $2,
-                    Const: &ast.Identifier{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($3),
-                        IdentifierTkn: $3,
-                        Value:         $3.Value,
-                    },
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewClassConstFetchIdent($1, $2, $3) }
     |   class_name_or_var T_PAAMAYIM_NEKUDOTAYIM '{' expr '}'
             {
                 $$ = &ast.ExprClassConstFetch{
@@ -3229,15 +2984,7 @@ callable_variable:
         simple_variable
             { $$ = $1 }
     |   array_object_dereferencable '[' optional_expr ']'
-            {
-                $$ = &ast.ExprArrayDimFetch{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $4),
-                    Var:             $1,
-                    OpenBracketTkn:  $2,
-                    Dim:             $3,
-                    CloseBracketTkn: $4,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewArrayDimFetch($1, $2, $3, $4) }
     |   array_object_dereferencable '{' expr '}'
             {
                 // `{expr}` offsets were removed in PHP 8.0; the unified grammar
@@ -3246,13 +2993,7 @@ callable_variable:
                     yylex.(*Parser).Error("Array and string offset access syntax with curly braces is no longer supported")
                 }
 
-                $$ = &ast.ExprArrayDimFetch{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $4),
-                    Var:             $1,
-                    OpenBracketTkn:  $2,
-                    Dim:             $3,
-                    CloseBracketTkn: $4,
-                }
+                $$ = yylex.(*Parser).builder.NewArrayDimFetch($1, $2, $3, $4)
             }
     |   array_object_dereferencable T_OBJECT_OPERATOR property_name argument_list
             { $$ = yylex.(*Parser).builder.NewMethodCall($1, $2, $3, $4) }
@@ -3275,16 +3016,7 @@ variable:
 
 simple_variable:
         plain_variable
-            {
-                $$ = &ast.ExprVariable{
-                    Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                    Name: &ast.Identifier{
-                        Position: yylex.(*Parser).builder.Pos.NewTokenPosition($1),
-                        IdentifierTkn: $1,
-                        Value:         $1.Value,
-                    },
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewSimpleVariable($1) }
     |   '$' '{' expr '}'
             {
                 $$ = &ast.ExprVariable{
@@ -3323,15 +3055,7 @@ new_variable:
                 $$ = $1
             }
     |   new_variable '[' optional_expr ']'
-            {
-                $$ = &ast.ExprArrayDimFetch{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $4),
-                    Var:             $1,
-                    OpenBracketTkn:  $2,
-                    Dim:             $3,
-                    CloseBracketTkn: $4,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewArrayDimFetch($1, $2, $3, $4) }
     |   new_variable '{' expr '}'
             {
                 // `{expr}` offsets were removed in PHP 8.0; the unified grammar
@@ -3340,13 +3064,7 @@ new_variable:
                     yylex.(*Parser).Error("Array and string offset access syntax with curly braces is no longer supported")
                 }
 
-                $$ = &ast.ExprArrayDimFetch{
-                    Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition($1, $4),
-                    Var:             $1,
-                    OpenBracketTkn:  $2,
-                    Dim:             $3,
-                    CloseBracketTkn: $4,
-                }
+                $$ = yylex.(*Parser).builder.NewArrayDimFetch($1, $2, $3, $4)
             }
     |   new_variable T_OBJECT_OPERATOR property_name
             {
@@ -3391,46 +3109,34 @@ property_name:
 array_pair_list:
         non_empty_array_pair_list
             {
-                pairList := $1.(*ParserSeparatedList)
-                fistPair := pairList.Items[0].(*ast.ExprArrayItem)
+                pairList := $1
+                firstPair := pairList.items[0].(*ast.ExprArrayItem)
 
-                if fistPair.Key == nil && fistPair.Val == nil && len(pairList.Items) == 1 {
-                    pairList.Items = nil
+                if firstPair.Key == nil && firstPair.Val == nil && len(pairList.items) == 1 {
+                    pairList.items = nil
                 }
 
-                $$ = $1
+                $$ = pairList
             }
 ;
 
 possible_array_pair:
-        /* empty */ { $$ = &ast.ExprArrayItem{} }
+        /* empty */ { $$ = yylex.(*Parser).builder.NewEmptyArrayItem() }
     |   array_pair  { $$ = $1}
 ;
 
 non_empty_array_pair_list:
         non_empty_array_pair_list ',' possible_array_pair
-            { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+            { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
     |   possible_array_pair
-            { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
+            { $$ = yylex.(*Parser).builder.singleDelimited($1) }
 ;
 
 array_pair:
         expr T_DOUBLE_ARROW expr
-            {
-                $$ = &ast.ExprArrayItem{
-                    Position: yylex.(*Parser).builder.Pos.NewNodesPosition($1, $3),
-                    Key:            $1,
-                    DoubleArrowTkn: $2,
-                    Val:            $3,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewArrayItemKeyVal($1, $2, $3) }
     |   expr
-            {
-                $$ = &ast.ExprArrayItem{
-                    Position: yylex.(*Parser).builder.Pos.NewNodePosition($1),
-                    Val: $1,
-                }
-            }
+            { $$ = yylex.(*Parser).builder.NewArrayItemVal($1) }
     |   expr T_DOUBLE_ARROW T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG variable
             {
                 $$ = &ast.ExprArrayItem{
@@ -3467,8 +3173,8 @@ array_pair:
                         Position: yylex.(*Parser).builder.Pos.NewTokensPosition($3, $6),
                         ListTkn:         $3,
                         OpenBracketTkn:  $4,
-                        Items:           $5.(*ParserSeparatedList).Items,
-                        SeparatorTkns:   $5.(*ParserSeparatedList).SeparatorTkns,
+                        Items:           $5.items,
+                        SeparatorTkns:   $5.seps,
                         CloseBracketTkn: $6,
                     },
                 }
@@ -3481,8 +3187,8 @@ array_pair:
                         Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
                         ListTkn:         $1,
                         OpenBracketTkn:  $2,
-                        Items:           $3.(*ParserSeparatedList).Items,
-                        SeparatorTkns:   $3.(*ParserSeparatedList).SeparatorTkns,
+                        Items:           $3.items,
+                        SeparatorTkns:   $3.seps,
                         CloseBracketTkn: $4,
                     },
                 }
@@ -3674,28 +3380,27 @@ encaps_var_offset:
 internal_functions_in_yacc:
         T_ISSET '(' isset_variables optional_comma ')'
             {
-                if $4 != nil {
-                    $3.(*ParserSeparatedList).SeparatorTkns = append($3.(*ParserSeparatedList).SeparatorTkns, $4)
-                }
+                vars := yylex.(*Parser).builder.appendDelimited($3, $4, nil)
 
                 $$ = &ast.ExprIsset{
                     Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $5),
                     IssetTkn:            $1,
                     OpenParenthesisTkn:  $2,
-                    Vars:                $3.(*ParserSeparatedList).Items,
-                    SeparatorTkns:       $3.(*ParserSeparatedList).SeparatorTkns,
+                    Vars:                vars.items,
+                    SeparatorTkns:       vars.seps,
                     CloseParenthesisTkn: $5,
                 }
             }
     |   T_EMPTY '(' expr ')'
             {
-                $$ = &ast.ExprEmpty{
-                    Position: yylex.(*Parser).builder.Pos.NewTokensPosition($1, $4),
-                    EmptyTkn:            $1,
-                    OpenParenthesisTkn:  $2,
-                    Expr:                $3,
-                    CloseParenthesisTkn: $4,
-                }
+                b := yylex.(*Parser).builder
+                n := b.arena.empties.get()
+                n.Position = b.Pos.NewTokensPosition($1, $4)
+                n.EmptyTkn = $1
+                n.OpenParenthesisTkn = $2
+                n.Expr = $3
+                n.CloseParenthesisTkn = $4
+                $$ = n
             }
     |   T_INCLUDE expr
             {
@@ -3742,8 +3447,8 @@ internal_functions_in_yacc:
 ;
 
 isset_variables:
-        isset_variable                     { $$ = yylex.(*Parser).builder.NewSeparatedList($1) }
-    |   isset_variables ',' isset_variable { $$ = yylex.(*Parser).builder.AppendToSeparatedList($1, $2, $3) }
+        isset_variable                     { $$ = yylex.(*Parser).builder.singleDelimited($1) }
+    |   isset_variables ',' isset_variable { $$ = yylex.(*Parser).builder.appendDelimited($1, $2, $3) }
 ;
 
 isset_variable:

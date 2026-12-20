@@ -20,9 +20,10 @@ type yySymType struct {
 	node  ast.Vertex
 	token *token.Token
 	list  []ast.Vertex
-	sep   delimited
-	hook  ast.PropertyHook
-	hooks []ast.PropertyHook
+	sep   *delimited
+	tn    *tknNode
+	hook  *ast.PropertyHook
+	hooks *propertyHookList
 }
 
 const T_INCLUDE = 57346
@@ -374,7 +375,7 @@ const yyEofCode = 1
 const yyErrCode = 2
 const yyInitialStackSize = 128
 
-//line internal/php/php.y:3755
+//line internal/php/php.y:3460
 
 //line yacctab:1
 var yyExca = [...]int16{
@@ -929,31 +930,31 @@ var yyAct = [...]int16{
 	121, 119, 120, 544, 773, 217, 936, 954, 934, 939,
 	941, 874, 209, 887, 823, 888, 128, 966, 335, 874,
 	212, 945, 213, 967, 365, 337, 227, 222, 958, 962,
-	386, 836, 974, 961, 1028, 963, 943, 338, 363, 632,
-	847, 833, 238, 736, 689, 744, 959, 368, 369, 1025,
-	989, 238, 991, 374, 39, 1154, 1149, 385, 859, 995,
+	386, 836, 974, 961, 1028, 963, 943, 338, 363, 1154,
+	847, 833, 238, 736, 689, 744, 959, 368, 369, 1149,
+	989, 238, 991, 1126, 39, 863, 838, 385, 859, 995,
 	610, 368, 369, 997, 121, 119, 120, 980, 911, 912,
-	1126, 863, 816, 399, 838, 766, 992, 854, 853, 994,
-	61, 686, 690, 691, 858, 874, 386, 1010, 874, 1010,
+	61, 927, 816, 399, 484, 746, 992, 1036, 1151, 994,
+	752, 686, 690, 691, 968, 874, 386, 1010, 874, 1010,
 	335, 1004, 1020, 742, 743, 1009, 874, 1012, 1035, 518,
-	518, 856, 742, 743, 927, 39, 1000, 630, 484, 39,
-	1005, 930, 1039, 920, 844, 746, 386, 1058, 1036, 1059,
+	518, 944, 742, 743, 327, 39, 1000, 41, 125, 39,
+	1005, 930, 1039, 920, 844, 14, 386, 1058, 40, 1059,
 	1008, 1043, 397, 1011, 914, 911, 912, 418, 816, 217,
-	215, 1021, 1151, 752, 1054, 968, 1057, 1061, 218, 1064,
-	741, 403, 876, 947, 813, 944, 327, 1078, 41, 1075,
-	736, 125, 1076, 220, 221, 723, 1035, 724, 816, 1060,
-	803, 804, 1063, 14, 39, 1080, 40, 605, 1051, 1050,
-	18, 1024, 39, 1015, 17, 917, 543, 121, 119, 120,
-	986, 386, 248, 685, 981, 382, 121, 119, 120, 48,
-	985, 1106, 1071, 386, 47, 1108, 104, 49, 1101, 225,
-	226, 1020, 1107, 1094, 84, 874, 590, 82, 73, 1111,
-	39, 39, 325, 1115, 744, 62, 39, 1114, 1113, 83,
-	1121, 39, 380, 816, 386, 1122, 1119, 386, 60, 736,
-	1131, 905, 1132, 1033, 386, 1105, 1032, 1031, 1125, 1054,
-	1021, 1040, 1133, 1030, 1138, 815, 386, 227, 222, 238,
-	385, 244, 386, 1140, 1048, 241, 43, 1125, 837, 39,
-	386, 1144, 763, 1018, 386, 1147, 1105, 1145, 386, 1105,
-	718, 439, 1158, 744, 386, 1125, 720, 1160, 1071, 1125,
+	215, 1021, 18, 17, 1054, 248, 1057, 1061, 218, 1064,
+	741, 403, 685, 382, 813, 48, 47, 1078, 104, 1075,
+	736, 49, 1076, 220, 221, 84, 1035, 590, 816, 1060,
+	82, 73, 1063, 62, 39, 1080, 83, 380, 60, 1033,
+	1032, 1024, 39, 1031, 1030, 917, 543, 121, 119, 120,
+	815, 386, 244, 241, 981, 43, 121, 119, 120, 837,
+	985, 1106, 1071, 386, 763, 1108, 632, 1025, 1101, 225,
+	226, 1020, 1107, 1094, 374, 874, 766, 854, 853, 1111,
+	39, 39, 858, 1115, 744, 856, 39, 1114, 1113, 630,
+	1121, 39, 876, 816, 386, 1122, 1119, 386, 947, 736,
+	1131, 905, 1132, 723, 386, 1105, 724, 803, 1125, 1054,
+	1021, 1040, 1133, 804, 1138, 605, 386, 227, 222, 238,
+	385, 1051, 386, 1140, 1048, 1050, 1015, 1125, 986, 39,
+	386, 1144, 325, 439, 386, 1147, 1105, 1145, 386, 1105,
+	1018, 718, 1158, 744, 386, 1125, 720, 1160, 1071, 1125,
 	424, 279, 1129, 39, 1130, 39, 3, 744, 1105, 238,
 	118, 744, 520, 520, 1105, 395, 1045, 1006, 118, 744,
 	742, 743, 1105, 404, 1086, 1087, 1105, 1141, 951, 0,
@@ -2047,20 +2048,20 @@ var yyPact = [...]int16{
 var yyPgo = [...]int16{
 	0, 85, 1188, 1177, 13, 883, 380, 7, 343, 1176,
 	31, 34, 17, 878, 23, 1166, 291, 223, 103, 101,
-	99, 93, 54, 1160, 37, 1151, 0, 88, 1, 1150,
-	100, 81, 97, 1143, 50, 1142, 1138, 43, 160, 44,
-	40, 1136, 1135, 61, 1131, 51, 1125, 16, 1123, 1117,
-	1116, 1113, 9, 63, 1108, 1102, 62, 1099, 83, 850,
-	1095, 1092, 36, 1088, 10, 1087, 1086, 87, 137, 84,
-	72, 1084, 1077, 1076, 1074, 1069, 1065, 162, 1063, 1062,
-	1060, 5, 1054, 1053, 1050, 1049, 1048, 1047, 1046, 1043,
-	33, 75, 30, 1041, 1040, 1037, 1035, 82, 8, 107,
-	1031, 74, 1028, 1026, 49, 41, 1025, 39, 1023, 15,
-	2, 46, 11, 1022, 19, 27, 20, 28, 98, 1015,
-	1013, 1012, 18, 998, 995, 115, 108, 988, 42, 35,
-	987, 984, 981, 964, 960, 21, 958, 957, 955, 954,
-	951, 950, 936, 14, 935, 4, 47, 933, 112, 86,
-	929, 919, 12, 32, 904, 918, 38, 914, 80, 145,
+	99, 93, 54, 1160, 0, 88, 1, 1151, 100, 81,
+	97, 1150, 50, 37, 1143, 1142, 36, 1138, 5, 1136,
+	1135, 1131, 1125, 1123, 1117, 1116, 1113, 82, 1108, 1102,
+	20, 28, 35, 1099, 1095, 1092, 1088, 1087, 1086, 1084,
+	2, 1077, 1076, 42, 1074, 1069, 43, 160, 44, 40,
+	1065, 1063, 61, 1062, 51, 1060, 16, 1054, 1053, 1050,
+	1049, 9, 63, 1048, 1047, 62, 1046, 83, 850, 1043,
+	1041, 10, 1040, 1037, 87, 137, 84, 72, 1035, 1031,
+	1028, 1026, 1025, 1023, 162, 1022, 1015, 1013, 1012, 998,
+	995, 33, 75, 30, 8, 107, 988, 74, 987, 984,
+	49, 41, 981, 39, 15, 46, 11, 19, 27, 98,
+	964, 960, 958, 18, 957, 955, 115, 108, 954, 951,
+	950, 21, 936, 935, 933, 929, 14, 919, 4, 47,
+	112, 86, 12, 32, 904, 918, 38, 914, 80, 145,
 	22, 895, 893, 860, 857, 852, 849, 45, 3, 848,
 	55,
 }
@@ -2075,59 +2076,59 @@ var yyR1 = [...]uint8{
 	4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
 	4, 4, 5, 5, 5, 5, 5, 5, 5, 5,
 	14, 14, 6, 7, 7, 10, 10, 9, 9, 8,
-	158, 158, 100, 100, 100, 99, 99, 101, 101, 16,
-	16, 16, 16, 146, 146, 147, 147, 148, 168, 168,
+	158, 158, 116, 116, 116, 115, 115, 117, 117, 16,
+	16, 16, 16, 149, 149, 59, 59, 150, 168, 168,
 	167, 167, 15, 15, 15, 15, 15, 15, 15, 15,
 	15, 15, 15, 15, 15, 15, 15, 15, 13, 13,
-	89, 89, 96, 95, 95, 94, 93, 93, 97, 97,
-	90, 90, 92, 92, 91, 91, 32, 32, 159, 159,
+	110, 110, 46, 45, 45, 44, 43, 43, 47, 47,
+	111, 111, 113, 113, 112, 112, 30, 30, 159, 159,
 	23, 23, 23, 23, 23, 23, 23, 23, 23, 17,
 	17, 17, 17, 17, 17, 17, 17, 17, 17, 17,
 	17, 17, 17, 17, 17, 17, 17, 17, 17, 17,
-	17, 17, 138, 138, 139, 80, 80, 36, 36, 127,
-	127, 37, 18, 18, 1, 1, 2, 2, 3, 3,
-	166, 166, 165, 165, 118, 118, 118, 19, 20, 21,
-	149, 151, 151, 150, 150, 128, 128, 130, 130, 129,
-	129, 153, 153, 153, 153, 123, 123, 122, 122, 35,
-	35, 120, 120, 120, 120, 156, 156, 156, 12, 12,
-	124, 124, 88, 88, 82, 82, 102, 102, 84, 84,
-	28, 28, 29, 29, 163, 163, 140, 140, 140, 140,
-	140, 140, 140, 140, 39, 39, 39, 39, 106, 106,
-	106, 106, 107, 107, 112, 112, 112, 109, 109, 114,
-	114, 108, 108, 113, 113, 116, 116, 117, 117, 111,
-	111, 111, 111, 115, 115, 110, 110, 30, 30, 30,
-	11, 31, 31, 40, 40, 40, 40, 40, 40, 42,
-	42, 43, 44, 44, 45, 45, 160, 160, 46, 46,
-	46, 46, 46, 46, 46, 81, 81, 119, 119, 119,
-	157, 157, 47, 47, 48, 49, 49, 49, 49, 51,
-	51, 50, 121, 121, 162, 162, 161, 161, 164, 164,
+	17, 17, 58, 58, 142, 37, 37, 65, 65, 138,
+	138, 66, 18, 18, 1, 1, 2, 2, 3, 3,
+	166, 166, 165, 165, 129, 129, 129, 19, 20, 21,
+	151, 62, 62, 61, 61, 63, 63, 53, 53, 52,
+	52, 153, 153, 153, 153, 134, 134, 133, 133, 64,
+	64, 131, 131, 131, 131, 156, 156, 156, 12, 12,
+	135, 135, 109, 109, 107, 107, 118, 118, 108, 108,
+	26, 26, 27, 27, 163, 163, 143, 143, 143, 143,
+	143, 143, 143, 143, 68, 68, 68, 68, 122, 122,
+	122, 122, 123, 123, 126, 126, 126, 124, 124, 127,
+	127, 48, 48, 49, 49, 50, 50, 51, 51, 125,
+	125, 125, 125, 128, 128, 60, 60, 28, 28, 28,
+	11, 29, 29, 69, 69, 69, 69, 69, 69, 71,
+	71, 72, 73, 73, 74, 74, 160, 160, 75, 75,
+	75, 75, 75, 75, 75, 38, 38, 130, 130, 130,
+	157, 157, 76, 76, 77, 78, 78, 78, 78, 80,
+	80, 79, 132, 132, 162, 162, 161, 161, 164, 164,
 	152, 152, 152, 152, 152, 152, 152, 152, 152, 152,
-	145, 145, 143, 141, 141, 142, 142, 144, 144, 144,
-	83, 83, 52, 52, 33, 33, 98, 98, 22, 79,
-	79, 53, 24, 24, 25, 25, 55, 55, 54, 54,
-	54, 54, 54, 54, 54, 54, 132, 133, 133, 134,
-	136, 136, 137, 137, 135, 135, 41, 41, 41, 41,
-	41, 41, 41, 41, 41, 41, 41, 41, 41, 41,
-	41, 41, 41, 41, 41, 41, 41, 41, 41, 41,
-	41, 41, 41, 41, 41, 41, 41, 41, 41, 41,
-	41, 41, 41, 41, 41, 41, 41, 41, 41, 41,
-	41, 41, 41, 41, 41, 41, 41, 41, 41, 41,
-	41, 41, 41, 41, 41, 41, 41, 41, 41, 41,
-	41, 41, 41, 41, 41, 41, 41, 41, 41, 41,
-	41, 41, 41, 41, 41, 41, 41, 41, 41, 41,
-	41, 126, 126, 125, 125, 170, 131, 131, 85, 86,
-	86, 64, 64, 65, 65, 65, 57, 57, 56, 56,
-	58, 58, 58, 155, 155, 155, 34, 34, 70, 70,
-	70, 70, 63, 63, 63, 63, 63, 63, 63, 63,
-	69, 69, 68, 68, 68, 68, 68, 68, 68, 68,
-	68, 26, 26, 27, 27, 71, 71, 71, 71, 72,
-	72, 73, 73, 73, 74, 74, 74, 74, 74, 74,
-	38, 38, 38, 38, 59, 59, 59, 75, 76, 76,
-	76, 76, 76, 76, 76, 66, 66, 66, 67, 67,
-	67, 62, 104, 104, 61, 61, 103, 103, 103, 103,
-	103, 103, 103, 154, 154, 154, 154, 77, 77, 77,
-	77, 77, 77, 77, 77, 78, 78, 78, 78, 60,
-	60, 60, 60, 60, 60, 60, 87, 87, 105,
+	148, 148, 146, 144, 144, 145, 145, 147, 147, 147,
+	39, 39, 81, 81, 31, 31, 114, 114, 22, 106,
+	106, 82, 33, 33, 34, 34, 84, 84, 83, 83,
+	83, 83, 83, 83, 83, 83, 54, 55, 55, 140,
+	56, 56, 57, 57, 141, 141, 70, 70, 70, 70,
+	70, 70, 70, 70, 70, 70, 70, 70, 70, 70,
+	70, 70, 70, 70, 70, 70, 70, 70, 70, 70,
+	70, 70, 70, 70, 70, 70, 70, 70, 70, 70,
+	70, 70, 70, 70, 70, 70, 70, 70, 70, 70,
+	70, 70, 70, 70, 70, 70, 70, 70, 70, 70,
+	70, 70, 70, 70, 70, 70, 70, 70, 70, 70,
+	70, 70, 70, 70, 70, 70, 70, 70, 70, 70,
+	70, 70, 70, 70, 70, 70, 70, 70, 70, 70,
+	70, 137, 137, 136, 136, 170, 139, 139, 40, 41,
+	41, 91, 91, 92, 92, 92, 86, 86, 85, 85,
+	87, 87, 87, 155, 155, 155, 32, 32, 97, 97,
+	97, 97, 90, 90, 90, 90, 90, 90, 90, 90,
+	96, 96, 95, 95, 95, 95, 95, 95, 95, 95,
+	95, 24, 24, 25, 25, 98, 98, 98, 98, 99,
+	99, 100, 100, 100, 101, 101, 101, 101, 101, 101,
+	67, 67, 67, 67, 88, 88, 88, 102, 103, 103,
+	103, 103, 103, 103, 103, 93, 93, 93, 94, 94,
+	94, 36, 120, 120, 35, 35, 119, 119, 119, 119,
+	119, 119, 119, 154, 154, 154, 154, 104, 104, 104,
+	104, 104, 104, 104, 104, 105, 105, 105, 105, 89,
+	89, 89, 89, 89, 89, 89, 42, 42, 121,
 }
 
 var yyR2 = [...]int8{
@@ -2197,18 +2198,18 @@ var yyR2 = [...]int8{
 
 var yyChk = [...]int16{
 	-32768, -169, -158, -15, 2, -17, -18, -19, -20, -21,
-	-149, 52, 80, 45, -89, -167, 160, -82, -84, 21,
+	-151, 52, 80, 45, -110, -167, 160, -107, -108, 21,
 	20, 23, 30, 34, 35, 40, 47, 99, 19, 14,
-	-26, 49, 25, 27, 162, 41, 36, -6, 37, -168,
-	-88, -102, -38, -41, 10, -148, 7, -74, -75, -72,
+	-24, 49, 25, 27, 162, 41, 36, -6, 37, -168,
+	-109, -118, -67, -70, 10, -150, 7, -101, -102, -99,
 	60, 166, 93, 105, 106, 171, 170, 172, 173, 164,
-	-54, -134, -60, 108, 109, 110, 111, 112, 113, 114,
-	153, 6, 174, -63, 159, 97, 98, 107, 44, -126,
-	144, -59, -65, -57, -71, -68, 92, 143, 50, 51,
-	4, 5, 85, 86, 87, 8, 9, 75, -70, -69,
-	-125, -8, 175, -16, -73, -56, 67, 68, 82, 64,
+	-83, -140, -89, 108, 109, 110, 111, 112, 113, 114,
+	153, 6, 174, -90, 159, 97, 98, 107, 44, -137,
+	144, -88, -92, -86, -98, -95, 92, 143, 50, 51,
+	4, 5, 85, 86, 87, 8, 9, 75, -97, -96,
+	-136, -8, 175, -16, -100, -85, 67, 68, 82, 64,
 	65, 66, 81, 63, 61, 18, 158, 38, 12, 146,
-	147, 145, 162, 161, 164, -100, 160, 10, -5, 146,
+	147, 145, 162, 161, 164, -116, 160, 10, -5, 146,
 	-4, 99, 100, 101, 102, 103, 104, 148, 4, 5,
 	85, 86, 87, 88, 89, 90, 91, 92, 93, 6,
 	7, 94, 95, 96, 19, 20, 21, 22, 23, 24,
@@ -2216,103 +2217,103 @@ var yyChk = [...]int16{
 	46, 47, 48, 49, 50, 51, 35, 36, 37, 39,
 	40, 97, 98, 60, 30, 31, 32, 33, 34, 61,
 	62, 56, 57, 80, 54, 55, 53, 63, 64, 66,
-	65, 67, 68, 82, 81, 38, 143, 149, -97, -13,
-	-101, -91, 37, 39, -99, 147, 10, 146, 39, -166,
-	54, 55, 149, -165, -118, 100, 101, 148, -159, 164,
-	-17, -168, 37, 164, 164, -27, -26, 99, 10, -27,
-	-27, -42, -43, -59, -44, -126, -45, -8, -79, -53,
-	-26, 162, 131, 132, 88, 90, 89, 177, 151, 150,
+	65, 67, 68, 82, 81, 38, 143, 149, -47, -13,
+	-117, -112, 37, 39, -115, 147, 10, 146, 39, -166,
+	54, 55, 149, -165, -129, 100, 101, 148, -159, 164,
+	-17, -168, 37, 164, 164, -25, -24, 99, 10, -25,
+	-25, -71, -72, -88, -73, -137, -74, -8, -106, -82,
+	-24, 162, 131, 132, 88, 90, 89, 177, 151, 150,
 	179, 185, 171, 170, 180, 133, 181, 182, 134, 135,
 	136, 137, 138, 139, 183, 140, 184, 141, 116, 91,
 	168, 115, 152, 164, 164, 164, 160, -6, 10, 163,
-	-1, -14, 150, 151, -148, 37, -125, 94, 95, 94,
+	-1, -14, 150, 151, -150, 37, -136, 94, 95, 94,
 	96, 95, 178, 118, 119, 120, 121, 122, 123, 124,
 	125, 126, 127, 128, 129, 130, 105, 106, 164, 166,
-	160, 58, 142, 164, -62, -61, -104, -103, -26, 150,
-	84, 60, -26, 164, -38, -68, 164, -70, -69, 99,
-	166, -38, -26, -26, -26, -26, -26, 58, 142, 166,
-	79, -26, -26, -26, -26, -26, -26, -26, -26, -34,
-	-30, 164, -26, -155, 17, -154, -77, -8, 77, 78,
-	-26, -26, -26, -26, -147, -146, -56, -16, 79, -58,
-	-55, -56, -76, 164, -167, -59, -168, 164, 164, 164,
-	-26, -26, 164, -26, -26, 17, 76, -154, 160, -59,
-	-30, -30, 164, -154, 17, -1, 165, 162, 160, -158,
-	162, 176, -97, -101, 83, 29, -32, -22, -6, 53,
-	-6, -6, -6, -118, -23, 161, 2, -17, -18, -19,
-	-20, -21, -149, 52, -167, -26, 21, -1, -24, -25,
-	-26, -26, 162, 162, 162, 162, 176, 162, 176, 178,
-	162, 176, -26, -26, -26, -26, -26, -26, -26, -26,
-	-26, -26, -26, -26, -26, -26, -26, -26, -26, -26,
-	-26, -26, -26, -26, -26, -26, -26, -26, -26, -58,
-	-26, 163, -26, -26, -127, -37, -38, -26, -32, -159,
-	162, -6, -170, -1, 164, -17, 164, 162, 163, -26,
-	-14, -26, -26, -26, -26, -26, -26, -26, -26, -26,
-	-26, -26, -26, -26, -26, -27, -26, -67, -6, 160,
-	-59, -67, -62, 167, 176, 59, -38, -26, 164, 165,
-	84, -31, -26, -40, -7, 168, 60, 93, 6, 97,
+	160, 58, 142, 164, -36, -35, -120, -119, -24, 150,
+	84, 60, -24, 164, -67, -95, 164, -97, -96, 99,
+	166, -67, -24, -24, -24, -24, -24, 58, 142, 166,
+	79, -24, -24, -24, -24, -24, -24, -24, -24, -32,
+	-28, 164, -24, -155, 17, -154, -104, -8, 77, 78,
+	-24, -24, -24, -24, -59, -149, -85, -16, 79, -87,
+	-84, -85, -103, 164, -167, -88, -168, 164, 164, 164,
+	-24, -24, 164, -24, -24, 17, 76, -154, 160, -88,
+	-28, -28, 164, -154, 17, -1, 165, 162, 160, -158,
+	162, 176, -47, -117, 83, 29, -30, -22, -6, 53,
+	-6, -6, -6, -129, -23, 161, 2, -17, -18, -19,
+	-20, -21, -151, 52, -167, -24, 21, -1, -33, -34,
+	-24, -24, 162, 162, 162, 162, 176, 162, 176, 178,
+	162, 176, -24, -24, -24, -24, -24, -24, -24, -24,
+	-24, -24, -24, -24, -24, -24, -24, -24, -24, -24,
+	-24, -24, -24, -24, -24, -24, -24, -24, -24, -87,
+	-24, 163, -24, -24, -138, -66, -67, -24, -30, -159,
+	162, -6, -170, -1, 164, -17, 164, 162, 163, -24,
+	-14, -24, -24, -24, -24, -24, -24, -24, -24, -24,
+	-24, -24, -24, -24, -24, -25, -24, -94, -6, 160,
+	-88, -94, -36, 167, 176, 59, -67, -24, 164, 165,
+	84, -29, -24, -69, -7, 168, 60, 93, 6, 97,
 	98, 44, 99, -6, -5, 92, 143, 50, 51, 4,
 	5, 85, 86, 87, 67, 68, 82, 64, 65, 66,
-	81, 63, 61, 37, 38, -26, -62, 165, -67, -67,
-	-27, -7, 165, -31, 84, -26, 159, -77, -77, 17,
-	166, 58, 142, -26, 11, -38, 59, 176, -10, -30,
-	-66, -7, 160, -59, -34, 79, 166, 160, 58, 142,
-	79, -26, 53, 148, -26, -87, -105, -26, -26, -26,
-	76, 76, -26, -62, 158, 164, 162, -158, 161, -91,
-	-101, 162, 83, 160, -6, 162, 176, 178, -6, 160,
-	-130, 56, -151, 163, 162, 161, 164, 165, 164, 162,
-	176, 165, -43, -45, -26, -53, 163, -26, -10, 176,
-	29, 165, 161, 164, 164, -6, -26, -26, -159, -26,
-	165, 167, 161, -30, -26, -30, 165, 178, -104, -26,
-	150, 60, -62, -26, 165, 176, -10, 163, 165, 167,
-	-30, -30, 167, -10, 165, -78, -6, 13, 170, -8,
-	-6, -6, 161, 161, 166, 161, -26, -146, 167, -30,
-	-26, -59, -27, -26, -67, -67, -59, 165, -34, 53,
-	165, -10, 176, 165, 165, 161, 165, -28, -29, -39,
-	-167, 161, 160, -96, -95, -90, -92, -13, -99, -22,
-	-26, -128, 56, -160, 160, -81, -16, -129, 57, -107,
-	-112, 99, 61, 62, -16, 165, -124, -17, 163, -26,
-	-24, -26, -120, 160, 163, -26, 165, -37, -153, -38,
-	-14, 60, 166, -35, -17, 163, -138, -28, -28, 164,
-	165, 165, 96, -17, 163, 161, 178, -26, -38, 164,
-	165, -40, 84, -11, 165, -26, 168, -11, 167, 13,
-	-26, 161, 167, 161, -128, -34, 160, 165, -105, 165,
-	-10, 176, -163, -94, -93, -92, 161, -10, 176, -92,
-	29, -170, -129, -16, 161, -46, -167, 45, -160, 176,
-	160, -81, 162, -159, 165, 162, -156, 162, -156, 162,
-	162, 165, 59, -38, 164, -62, -159, -36, -139, 43,
-	42, 165, 165, -28, -17, 163, 162, -159, -26, -62,
-	167, -129, -128, -136, -137, -135, -132, 33, -133, -26,
-	-110, 163, -39, -140, -115, 104, 103, 102, 148, 101,
-	154, 155, 156, -111, -112, 168, -113, -117, -114, 164,
-	161, -10, 176, 162, -90, -6, 160, -162, -161, 32,
+	81, 63, 61, 37, 38, -24, -36, 165, -94, -94,
+	-25, -7, 165, -29, 84, -24, 159, -104, -104, 17,
+	166, 58, 142, -24, 11, -67, 59, 176, -10, -28,
+	-93, -7, 160, -88, -32, 79, 166, 160, 58, 142,
+	79, -24, 53, 148, -24, -42, -121, -24, -24, -24,
+	76, 76, -24, -36, 158, 164, 162, -158, 161, -112,
+	-117, 162, 83, 160, -6, 162, 176, 178, -6, 160,
+	-53, 56, -62, 163, 162, 161, 164, 165, 164, 162,
+	176, 165, -72, -74, -24, -82, 163, -24, -10, 176,
+	29, 165, 161, 164, 164, -6, -24, -24, -159, -24,
+	165, 167, 161, -28, -24, -28, 165, 178, -120, -24,
+	150, 60, -36, -24, 165, 176, -10, 163, 165, 167,
+	-28, -28, 167, -10, 165, -105, -6, 13, 170, -8,
+	-6, -6, 161, 161, 166, 161, -24, -149, 167, -28,
+	-24, -88, -25, -24, -94, -94, -88, 165, -32, 53,
+	165, -10, 176, 165, 165, 161, 165, -26, -27, -68,
+	-167, 161, 160, -46, -45, -111, -113, -13, -115, -22,
+	-24, -63, 56, -160, 160, -38, -16, -52, 57, -123,
+	-126, 99, 61, 62, -16, 165, -135, -17, 163, -24,
+	-33, -24, -131, 160, 163, -24, 165, -66, -153, -67,
+	-14, 60, 166, -64, -17, 163, -58, -26, -26, 164,
+	165, 165, 96, -17, 163, 161, 178, -24, -67, 164,
+	165, -69, 84, -11, 165, -24, 168, -11, 167, 13,
+	-24, 161, 167, 161, -63, -32, 160, 165, -121, 165,
+	-10, 176, -163, -44, -43, -113, 161, -10, 176, -113,
+	29, -170, -52, -16, 161, -75, -167, 45, -160, 176,
+	160, -38, 162, -159, 165, 162, -156, 162, -156, 162,
+	162, 165, 59, -67, 164, -36, -159, -65, -142, 43,
+	42, 165, 165, -26, -17, 163, 162, -159, -24, -36,
+	167, -52, -63, -56, -57, -141, -54, 33, -55, -24,
+	-60, 163, -68, -143, -128, 104, 103, 102, 148, 101,
+	154, 155, 156, -125, -126, 168, -49, -51, -127, 164,
+	161, -10, 176, 162, -111, -6, 160, -162, -161, 32,
 	-164, 48, -152, 104, 103, 102, 99, 100, 101, 148,
-	154, 155, 156, -81, 161, -16, -160, 22, 162, -24,
-	161, 32, 33, -156, 31, -156, -122, -17, 163, -153,
-	-38, -62, 167, 28, 160, 164, -110, -131, 45, 165,
-	-159, 165, 161, 160, -129, 161, -10, 176, 59, -10,
-	176, -10, 176, -170, -106, -107, 168, -108, -116, -109,
-	164, -2, 150, 151, -112, 177, 151, 177, -117, -111,
-	162, -92, -160, -115, 39, 37, -7, -152, -119, 162,
-	160, 161, 162, 165, -26, -12, 163, 162, 161, 162,
-	31, -159, 165, 165, 162, -159, -80, -16, 160, -110,
-	164, -110, -160, 160, -135, -26, 59, -26, 59, 151,
-	-107, 177, 151, 177, -116, -107, -3, 84, -111, -114,
-	-112, -111, -114, 165, 161, -83, -8, -52, -33, -98,
-	-7, -111, 61, 62, -1, -150, 178, 161, -157, -47,
-	-48, -49, -50, -51, -16, -7, -123, -17, 163, -12,
-	-159, 162, 26, -122, 161, -9, 177, -8, -159, 160,
-	-85, -86, -64, -8, -14, 160, 161, -160, -26, -26,
-	-107, -109, -107, -107, -109, 165, -8, 162, 176, 157,
-	178, -170, 162, 176, 178, -7, -7, 162, -26, 161,
-	-47, 162, 162, 46, 29, 79, -159, -159, 162, 165,
+	154, 155, 156, -38, 161, -16, -160, 22, 162, -33,
+	161, 32, 33, -156, 31, -156, -133, -17, 163, -153,
+	-67, -36, 167, 28, 160, 164, -60, -139, 45, 165,
+	-159, 165, 161, 160, -52, 161, -10, 176, 59, -10,
+	176, -10, 176, -170, -122, -123, 168, -48, -50, -124,
+	164, -2, 150, 151, -126, 177, 151, 177, -51, -125,
+	162, -113, -160, -128, 39, 37, -7, -152, -130, 162,
+	160, 161, 162, 165, -24, -12, 163, 162, 161, 162,
+	31, -159, 165, 165, 162, -159, -37, -16, 160, -60,
+	164, -60, -160, 160, -141, -24, 59, -24, 59, 151,
+	-123, 177, 151, 177, -50, -123, -3, 84, -125, -127,
+	-126, -125, -127, 165, 161, -39, -8, -81, -31, -114,
+	-7, -125, 61, 62, -1, -61, 178, 161, -157, -76,
+	-77, -78, -79, -80, -16, -7, -134, -17, 163, -12,
+	-159, 162, 26, -133, 161, -9, 177, -8, -159, 160,
+	-40, -41, -91, -8, -14, 160, 161, -160, -24, -24,
+	-123, -124, -123, -123, -124, 165, -8, 162, 176, 157,
+	178, -170, 162, 176, 178, -7, -7, 162, -24, 161,
+	-76, 162, 162, 46, 29, 79, -159, -159, 162, 165,
 	-16, 161, -159, 165, -10, 176, -8, -159, 161, 178,
-	157, -52, -8, -145, -143, -167, -26, -98, -26, 178,
-	164, -81, -6, -4, -152, -7, 24, 160, 161, -64,
-	161, -26, -145, 178, 161, -143, -141, 101, 157, -170,
-	-170, -26, -28, -7, 162, -159, 157, 161, -26, -1,
-	-145, -170, 165, 161, -145, -7, 161, -110, 161, -142,
-	164, -121, 162, 160, -144, 162, 59, 160, -28, -159,
-	-26, -159, 165, 161, 162, 161,
+	157, -81, -8, -148, -146, -167, -24, -114, -24, 178,
+	164, -38, -6, -4, -152, -7, 24, 160, 161, -91,
+	161, -24, -148, 178, 161, -146, -144, 101, 157, -170,
+	-170, -24, -26, -7, 162, -159, 157, 161, -24, -1,
+	-148, -170, 165, 161, -148, -7, 161, -60, 161, -145,
+	164, -132, 162, 160, -147, 162, 59, 160, -26, -159,
+	-24, -159, 165, 161, 162, 161,
 }
 
 var yyDef = [...]int16{
@@ -2711,13 +2712,7 @@ yydefault:
 		}
 
 		/* look through exception table */
-		xi := 0
-		for {
-			if yyExca[xi+0] == -1 && int(yyExca[xi+1]) == yystate {
-				break
-			}
-			xi += 2
-		}
+		xi := int(yyExcaIndex[yystate])
 		for xi += 2; ; xi += 2 {
 			yyn = int(yyExca[xi+0])
 			if yyn < 0 || yyn == yytoken {
@@ -2813,729 +2808,728 @@ yydefault:
 
 	case 1:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:326
+//line internal/php/php.y:327
 		{
 			yylex.(*Parser).currentToken.Value = nil
 
-			yylex.(*Parser).rootNode = &ast.Root{
-				Position: yylex.(*Parser).builder.Pos.NewNodeListPosition(yyDollar[1].list),
-				Stmts:    yyDollar[1].list,
-				EndTkn:   yylex.(*Parser).currentToken,
-			}
+			b := yylex.(*Parser).builder
+			r := b.arena.roots.get()
+			r.Position = b.Pos.NewNodeListPosition(yyDollar[1].list)
+			r.Stmts = yyDollar[1].list
+			r.EndTkn = yylex.(*Parser).currentToken
+			yylex.(*Parser).rootNode = r
 		}
 	case 2:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:338
+//line internal/php/php.y:340
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 3:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:338
+//line internal/php/php.y:340
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 4:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:338
+//line internal/php/php.y:340
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 5:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:338
+//line internal/php/php.y:340
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 6:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:338
+//line internal/php/php.y:340
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 7:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:338
+//line internal/php/php.y:340
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 8:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:338
+//line internal/php/php.y:340
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 9:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:338
+//line internal/php/php.y:340
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 10:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 11:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 12:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 13:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 14:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 15:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 16:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 17:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 18:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 19:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 20:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 21:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:339
+//line internal/php/php.y:341
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 22:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 23:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 24:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 25:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 26:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 27:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 28:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 29:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 30:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 31:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:340
+//line internal/php/php.y:342
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 32:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 33:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 34:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 35:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 36:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 37:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 38:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 39:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 40:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 41:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:341
+//line internal/php/php.y:343
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 42:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 43:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 44:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 45:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 46:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 47:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 48:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 49:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 50:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 51:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 52:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:342
+//line internal/php/php.y:344
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 53:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:343
+//line internal/php/php.y:345
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 54:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:343
+//line internal/php/php.y:345
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 55:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:343
+//line internal/php/php.y:345
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 56:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:343
+//line internal/php/php.y:345
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 57:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:343
+//line internal/php/php.y:345
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 58:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:343
+//line internal/php/php.y:345
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 59:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:343
+//line internal/php/php.y:345
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 60:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:343
+//line internal/php/php.y:345
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 61:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 62:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 63:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 64:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 65:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 66:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 67:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 68:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 69:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 70:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 71:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:344
+//line internal/php/php.y:346
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 72:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:349
+//line internal/php/php.y:351
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 73:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:352
+//line internal/php/php.y:354
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 74:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:352
+//line internal/php/php.y:354
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 75:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:352
+//line internal/php/php.y:354
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 76:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:352
+//line internal/php/php.y:354
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 77:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:353
+//line internal/php/php.y:355
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 78:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:353
+//line internal/php/php.y:355
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 79:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:353
+//line internal/php/php.y:355
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 80:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:357
+//line internal/php/php.y:359
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 81:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:358
+//line internal/php/php.y:360
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 82:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:362
+//line internal/php/php.y:364
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 83:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:366
+//line internal/php/php.y:368
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 84:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:367
+//line internal/php/php.y:369
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 85:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:371
+//line internal/php/php.y:373
 		{
 			yyVAL.token = nil
 		}
 	case 86:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:372
+//line internal/php/php.y:374
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 87:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:376
+//line internal/php/php.y:378
 		{
 			yyVAL.token = nil
 		}
 	case 88:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:377
+//line internal/php/php.y:379
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 89:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:381
+//line internal/php/php.y:383
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 90:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:385
+//line internal/php/php.y:387
 		{
-			if yyDollar[2].node != nil {
-				yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
-			}
+			yyVAL.list = yylex.(*Parser).builder.AppendVertex(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 91:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:390
+//line internal/php/php.y:388
 		{
 			yyVAL.list = nil
 		}
 	case 92:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:394
+//line internal/php/php.y:392
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewName(yyDollar[1].token)
 		}
 	case 93:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:395
+//line internal/php/php.y:393
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewName(yyDollar[1].token)
 		}
 	case 94:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:396
+//line internal/php/php.y:394
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameQualified(yyDollar[1].token)
 		}
 	case 95:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:400
+//line internal/php/php.y:398
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewName(yyDollar[1].token)
 		}
 	case 96:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:401
+//line internal/php/php.y:399
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameQualified(yyDollar[1].token)
 		}
 	case 97:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:405
+//line internal/php/php.y:403
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 98:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:406
+//line internal/php/php.y:404
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameFullyQualified(yyDollar[1].token)
 		}
 	case 99:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:410
+//line internal/php/php.y:408
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewName(yyDollar[1].token)
 		}
 	case 100:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:411
+//line internal/php/php.y:409
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameQualified(yyDollar[1].token)
 		}
 	case 101:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:412
+//line internal/php/php.y:410
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameFullyQualified(yyDollar[1].token)
 		}
 	case 102:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:413
+//line internal/php/php.y:411
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameRelative(yyDollar[1].token)
 		}
 	case 103:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:417
+//line internal/php/php.y:415
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewAttribute(yyDollar[1].node, delimited{})
+			yyVAL.node = yylex.(*Parser).builder.NewAttribute(yyDollar[1].node, nil)
 		}
 	case 104:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:418
+//line internal/php/php.y:416
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewAttribute(yyDollar[1].node, yyDollar[2].sep)
 		}
 	case 105:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:422
+//line internal/php/php.y:420
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 106:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:423
+//line internal/php/php.y:421
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 107:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:428
+//line internal/php/php.y:426
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewAttributeGroup(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token, yyDollar[4].token)
+			yyVAL.node = yylex.(*Parser).builder.NewAttributeGroup(yyDollar[1].token, yyDollar[2].sep, yyDollar[3].token, yyDollar[4].token)
 		}
 	case 108:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:432
+//line internal/php/php.y:430
 		{
-			yyVAL.list = []ast.Vertex{yyDollar[1].node}
+			yyVAL.list = yylex.(*Parser).builder.SingleVertex(yyDollar[1].node)
 		}
 	case 109:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:433
+//line internal/php/php.y:431
 		{
-			yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
+			yyVAL.list = yylex.(*Parser).builder.AppendVertex(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 110:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:437
+//line internal/php/php.y:435
 		{
 			yyVAL.list = nil
 		}
 	case 111:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:438
+//line internal/php/php.y:436
 		{
 			yyVAL.list = yyDollar[1].list
 		}
 	case 112:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:442
+//line internal/php/php.y:440
 		{
 			yyVAL.node = nil
 		}
 	case 113:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:443
+//line internal/php/php.y:441
 		{
 			yyVAL.node = nil
 		}
 	case 114:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:444
+//line internal/php/php.y:442
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 115:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:445
+//line internal/php/php.y:443
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 116:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:446
+//line internal/php/php.y:444
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 117:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:447
+//line internal/php/php.y:445
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 118:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:448
+//line internal/php/php.y:446
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 119:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:449
+//line internal/php/php.y:447
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 120:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:451
+//line internal/php/php.y:449
 		{
 			yyVAL.node = &ast.StmtHaltCompiler{
 				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
@@ -3547,43 +3541,43 @@ yydefault:
 		}
 	case 121:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:461
+//line internal/php/php.y:459
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNamespace(yyDollar[1].token, yyDollar[2].node, nil, nil, nil, yyDollar[3].token)
 		}
 	case 122:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:463
+//line internal/php/php.y:461
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNamespace(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token, yyDollar[4].list, yyDollar[5].token, nil)
 		}
 	case 123:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:465
+//line internal/php/php.y:463
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNamespace(yyDollar[1].token, nil, yyDollar[2].token, yyDollar[3].list, yyDollar[4].token, nil)
 		}
 	case 124:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:468
+//line internal/php/php.y:466
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewUseList(yyDollar[1].token, nil, yyDollar[2].node, yyDollar[3].token)
+			yyVAL.node = yylex.(*Parser).builder.NewUseList(yyDollar[1].token, nil, yyDollar[2].sep, yyDollar[3].token)
 		}
 	case 125:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:470
+//line internal/php/php.y:468
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewUseList(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token)
+			yyVAL.node = yylex.(*Parser).builder.NewUseList(yyDollar[1].token, yyDollar[2].token, yyDollar[3].sep, yyDollar[4].token)
 		}
 	case 126:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:472
+//line internal/php/php.y:470
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 127:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:475
+//line internal/php/php.y:473
 		{
 			yyVAL.node = &ast.StmtConstList{
 				Position:      yylex.(*Parser).builder.Pos.NewOptionalListTokensPosition(yyDollar[1].list, yyDollar[2].token, yyDollar[4].token),
@@ -3596,85 +3590,85 @@ yydefault:
 		}
 	case 128:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:488
+//line internal/php/php.y:486
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 129:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:489
+//line internal/php/php.y:487
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 130:
 		yyDollar = yyS[yypt-8 : yypt+1]
-//line internal/php/php.y:494
+//line internal/php/php.y:492
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewGroupUseList(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].node, yyDollar[7].token, yyDollar[8].token)
+			yyVAL.node = yylex.(*Parser).builder.NewGroupUseList(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].sep, yyDollar[7].token, yyDollar[8].token)
 		}
 	case 131:
 		yyDollar = yyS[yypt-7 : yypt+1]
-//line internal/php/php.y:496
+//line internal/php/php.y:494
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewGroupUseList(yyDollar[1].token, nil, yyDollar[2].node, yyDollar[3].token, yyDollar[4].token, yyDollar[5].node, yyDollar[6].token, yyDollar[7].token)
+			yyVAL.node = yylex.(*Parser).builder.NewGroupUseList(yyDollar[1].token, nil, yyDollar[2].node, yyDollar[3].token, yyDollar[4].token, yyDollar[5].sep, yyDollar[6].token, yyDollar[7].token)
 		}
 	case 132:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:501
+//line internal/php/php.y:499
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, nil)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, nil)
 		}
 	case 133:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:506
+//line internal/php/php.y:504
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 134:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:508
+//line internal/php/php.y:506
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 135:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:513
+//line internal/php/php.y:511
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, nil)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, nil)
 		}
 	case 136:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:518
+//line internal/php/php.y:516
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 137:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:520
+//line internal/php/php.y:518
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 138:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:524
+//line internal/php/php.y:522
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 139:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:525
+//line internal/php/php.y:523
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 140:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:529
+//line internal/php/php.y:527
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 141:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:530
+//line internal/php/php.y:528
 		{
 			decl := yyDollar[2].node.(*ast.StmtUse)
 			decl.Type = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
@@ -3683,105 +3677,103 @@ yydefault:
 		}
 	case 142:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:539
+//line internal/php/php.y:537
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewUse(nil, yyDollar[1].node, nil, nil)
 		}
 	case 143:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:540
+//line internal/php/php.y:538
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewUse(nil, yyDollar[1].node, yyDollar[2].token, yyDollar[3].token)
 		}
 	case 144:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:544
+//line internal/php/php.y:542
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewUse(nil, yyDollar[1].node, nil, nil)
 		}
 	case 145:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:545
+//line internal/php/php.y:543
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewUse(nil, yyDollar[1].node, yyDollar[2].token, yyDollar[3].token)
 		}
 	case 146:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:549
+//line internal/php/php.y:547
 		{
-			yyVAL.sep = appendItem(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 147:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:550
+//line internal/php/php.y:548
 		{
-			yyVAL.sep = singleItem(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 148:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:554
+//line internal/php/php.y:552
 		{
-			if yyDollar[2].node != nil {
-				yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
-			}
+			yyVAL.list = yylex.(*Parser).builder.AppendVertex(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 149:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:559
+//line internal/php/php.y:553
 		{
 			yyVAL.list = nil
 		}
 	case 150:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:563
+//line internal/php/php.y:557
 		{
 			yyVAL.node = nil
 		}
 	case 151:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:564
+//line internal/php/php.y:558
 		{
 			yyVAL.node = nil
 		}
 	case 152:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:565
+//line internal/php/php.y:559
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 153:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:566
+//line internal/php/php.y:560
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 154:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:567
+//line internal/php/php.y:561
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 155:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:568
+//line internal/php/php.y:562
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 156:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:569
+//line internal/php/php.y:563
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 157:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:570
+//line internal/php/php.y:564
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 158:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:572
+//line internal/php/php.y:566
 		{
 			yyVAL.node = &ast.StmtHaltCompiler{
 				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
@@ -3793,30 +3785,25 @@ yydefault:
 		}
 	case 159:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:584
+//line internal/php/php.y:578
 		{
-			yyVAL.node = &ast.StmtStmtList{
-				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-				OpenCurlyBracketTkn:  yyDollar[1].token,
-				Stmts:                yyDollar[2].list,
-				CloseCurlyBracketTkn: yyDollar[3].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewStmtList(yyDollar[1].token, yyDollar[2].list, yyDollar[3].token)
 		}
 	case 160:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:593
+//line internal/php/php.y:580
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 161:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:597
+//line internal/php/php.y:584
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 162:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:601
+//line internal/php/php.y:588
 		{
 			yyDollar[5].node.(*ast.StmtWhile).WhileTkn = yyDollar[1].token
 			yyDollar[5].node.(*ast.StmtWhile).OpenParenthesisTkn = yyDollar[2].token
@@ -3828,7 +3815,7 @@ yydefault:
 		}
 	case 163:
 		yyDollar = yyS[yypt-7 : yypt+1]
-//line internal/php/php.y:611
+//line internal/php/php.y:598
 		{
 			yyVAL.node = &ast.StmtDo{
 				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[7].token),
@@ -3843,18 +3830,18 @@ yydefault:
 		}
 	case 164:
 		yyDollar = yyS[yypt-9 : yypt+1]
-//line internal/php/php.y:624
+//line internal/php/php.y:611
 		{
 			yyDollar[9].node.(*ast.StmtFor).ForTkn = yyDollar[1].token
 			yyDollar[9].node.(*ast.StmtFor).OpenParenthesisTkn = yyDollar[2].token
-			yyDollar[9].node.(*ast.StmtFor).Init = yyDollar[3].node.(*ParserSeparatedList).Items
-			yyDollar[9].node.(*ast.StmtFor).InitSeparatorTkns = yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns
+			yyDollar[9].node.(*ast.StmtFor).Init = yyDollar[3].sep.getItems()
+			yyDollar[9].node.(*ast.StmtFor).InitSeparatorTkns = yyDollar[3].sep.getSeps()
 			yyDollar[9].node.(*ast.StmtFor).InitSemiColonTkn = yyDollar[4].token
-			yyDollar[9].node.(*ast.StmtFor).Cond = yyDollar[5].node.(*ParserSeparatedList).Items
-			yyDollar[9].node.(*ast.StmtFor).CondSeparatorTkns = yyDollar[5].node.(*ParserSeparatedList).SeparatorTkns
+			yyDollar[9].node.(*ast.StmtFor).Cond = yyDollar[5].sep.getItems()
+			yyDollar[9].node.(*ast.StmtFor).CondSeparatorTkns = yyDollar[5].sep.getSeps()
 			yyDollar[9].node.(*ast.StmtFor).CondSemiColonTkn = yyDollar[6].token
-			yyDollar[9].node.(*ast.StmtFor).Loop = yyDollar[7].node.(*ParserSeparatedList).Items
-			yyDollar[9].node.(*ast.StmtFor).LoopSeparatorTkns = yyDollar[7].node.(*ParserSeparatedList).SeparatorTkns
+			yyDollar[9].node.(*ast.StmtFor).Loop = yyDollar[7].sep.getItems()
+			yyDollar[9].node.(*ast.StmtFor).LoopSeparatorTkns = yyDollar[7].sep.getSeps()
 			yyDollar[9].node.(*ast.StmtFor).CloseParenthesisTkn = yyDollar[8].token
 			yyDollar[9].node.(*ast.StmtFor).Position = yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[9].node)
 
@@ -3862,7 +3849,7 @@ yydefault:
 		}
 	case 165:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:641
+//line internal/php/php.y:628
 		{
 			yyDollar[5].node.(*ast.StmtSwitch).SwitchTkn = yyDollar[1].token
 			yyDollar[5].node.(*ast.StmtSwitch).OpenParenthesisTkn = yyDollar[2].token
@@ -3874,40 +3861,37 @@ yydefault:
 		}
 	case 166:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:651
+//line internal/php/php.y:638
 		{
-			yyVAL.node = &ast.StmtBreak{
-				Position:     yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-				BreakTkn:     yyDollar[1].token,
-				Expr:         yyDollar[2].node,
-				SemiColonTkn: yyDollar[3].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.breaks.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token)
+			n.BreakTkn = yyDollar[1].token
+			n.Expr = yyDollar[2].node
+			n.SemiColonTkn = yyDollar[3].token
+			yyVAL.node = n
 		}
 	case 167:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:660
+//line internal/php/php.y:648
 		{
-			yyVAL.node = &ast.StmtContinue{
-				Position:     yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-				ContinueTkn:  yyDollar[1].token,
-				Expr:         yyDollar[2].node,
-				SemiColonTkn: yyDollar[3].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.continues.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token)
+			n.ContinueTkn = yyDollar[1].token
+			n.Expr = yyDollar[2].node
+			n.SemiColonTkn = yyDollar[3].token
+			yyVAL.node = n
 		}
 	case 168:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:669
+//line internal/php/php.y:658
 		{
-			yyVAL.node = &ast.StmtReturn{
-				Position:     yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-				ReturnTkn:    yyDollar[1].token,
-				Expr:         yyDollar[2].node,
-				SemiColonTkn: yyDollar[3].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewReturnStmt(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token)
 		}
 	case 169:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:678
+//line internal/php/php.y:660
 		{
 			yyDollar[2].node.(*ast.StmtGlobal).GlobalTkn = yyDollar[1].token
 			yyDollar[2].node.(*ast.StmtGlobal).SemiColonTkn = yyDollar[3].token
@@ -3917,7 +3901,7 @@ yydefault:
 		}
 	case 170:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:686
+//line internal/php/php.y:668
 		{
 			yyDollar[2].node.(*ast.StmtStatic).StaticTkn = yyDollar[1].token
 			yyDollar[2].node.(*ast.StmtStatic).SemiColonTkn = yyDollar[3].token
@@ -3927,7 +3911,7 @@ yydefault:
 		}
 	case 171:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:694
+//line internal/php/php.y:676
 		{
 			yyDollar[2].node.(*ast.StmtEcho).EchoTkn = yyDollar[1].token
 			yyDollar[2].node.(*ast.StmtEcho).SemiColonTkn = yyDollar[3].token
@@ -3937,38 +3921,41 @@ yydefault:
 		}
 	case 172:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:702
+//line internal/php/php.y:684
 		{
-			yyVAL.node = &ast.StmtInlineHtml{
-				Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				InlineHtmlTkn: yyDollar[1].token,
-				Value:         yyDollar[1].token.Value,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.inlineHtmls.get()
+			n.Position = b.Pos.NewTokenPosition(yyDollar[1].token)
+			n.InlineHtmlTkn = yyDollar[1].token
+			n.Value = yyDollar[1].token.Value
+			yyVAL.node = n
 		}
 	case 173:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:710
+//line internal/php/php.y:693
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewExpressionStmt(yyDollar[1].node, yyDollar[2].token)
 		}
 	case 174:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:714
+//line internal/php/php.y:697
 		{
-			yyDollar[3].node.(*ast.StmtUnset).UnsetTkn = yyDollar[1].token
-			yyDollar[3].node.(*ast.StmtUnset).OpenParenthesisTkn = yyDollar[2].token
+			b := yylex.(*Parser).builder
+			u := yyDollar[3].node.(*ast.StmtUnset)
+			u.UnsetTkn = yyDollar[1].token
+			u.OpenParenthesisTkn = yyDollar[2].token
 			if yyDollar[4].token != nil {
-				yyDollar[3].node.(*ast.StmtUnset).SeparatorTkns = append(yyDollar[3].node.(*ast.StmtUnset).SeparatorTkns, yyDollar[4].token)
+				u.SeparatorTkns = b.appendSep(u.SeparatorTkns, yyDollar[4].token)
 			}
-			yyDollar[3].node.(*ast.StmtUnset).CloseParenthesisTkn = yyDollar[5].token
-			yyDollar[3].node.(*ast.StmtUnset).SemiColonTkn = yyDollar[6].token
-			yyDollar[3].node.(*ast.StmtUnset).Position = yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[6].token)
+			u.CloseParenthesisTkn = yyDollar[5].token
+			u.SemiColonTkn = yyDollar[6].token
+			u.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[6].token)
 
-			yyVAL.node = yyDollar[3].node
+			yyVAL.node = u
 		}
 	case 175:
 		yyDollar = yyS[yypt-7 : yypt+1]
-//line internal/php/php.y:727
+//line internal/php/php.y:712
 		{
 			foreach := yyDollar[7].node.(*ast.StmtForeach)
 
@@ -3989,7 +3976,7 @@ yydefault:
 		}
 	case 176:
 		yyDollar = yyS[yypt-9 : yypt+1]
-//line internal/php/php.y:746
+//line internal/php/php.y:731
 		{
 			foreach := yyDollar[9].node.(*ast.StmtForeach)
 
@@ -4012,7 +3999,7 @@ yydefault:
 		}
 	case 177:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:767
+//line internal/php/php.y:752
 		{
 			yyDollar[5].node.(*ast.StmtDeclare).DeclareTkn = yyDollar[1].token
 			yyDollar[5].node.(*ast.StmtDeclare).OpenParenthesisTkn = yyDollar[2].token
@@ -4025,22 +4012,23 @@ yydefault:
 		}
 	case 178:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:778
+//line internal/php/php.y:763
 		{
-			yyVAL.node = &ast.StmtNop{
-				Position:     yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				SemiColonTkn: yyDollar[1].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.nops.get()
+			n.Position = b.Pos.NewTokenPosition(yyDollar[1].token)
+			n.SemiColonTkn = yyDollar[1].token
+			yyVAL.node = n
 		}
 	case 179:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:785
+//line internal/php/php.y:771
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewTry(yyDollar[1].token, yyDollar[2].token, yyDollar[3].list, yyDollar[4].token, yyDollar[5].node, yyDollar[6].node)
+			yyVAL.node = yylex.(*Parser).builder.NewTry(yyDollar[1].token, yyDollar[2].token, yyDollar[3].list, yyDollar[4].token, yyDollar[5].sep, yyDollar[6].node)
 		}
 	case 180:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:789
+//line internal/php/php.y:775
 		{
 			yyVAL.node = &ast.StmtGoto{
 				Position: yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -4055,7 +4043,7 @@ yydefault:
 		}
 	case 181:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:802
+//line internal/php/php.y:788
 		{
 			yyVAL.node = &ast.StmtLabel{
 				Position: yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[2].token),
@@ -4069,43 +4057,43 @@ yydefault:
 		}
 	case 182:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:815
+//line internal/php/php.y:801
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewEmptySeparatedList()
+			yyVAL.sep = nil
 		}
 	case 183:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:816
+//line internal/php/php.y:802
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, nil, yyDollar[2].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, nil, yyDollar[2].node)
 		}
 	case 184:
 		yyDollar = yyS[yypt-8 : yypt+1]
-//line internal/php/php.y:821
+//line internal/php/php.y:807
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewCatch(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].token, yyDollar[7].list, yyDollar[8].token)
+			yyVAL.node = yylex.(*Parser).builder.NewCatch(yyDollar[1].token, yyDollar[2].token, yyDollar[3].sep, yyDollar[4].token, yyDollar[5].token, yyDollar[6].token, yyDollar[7].list, yyDollar[8].token)
 		}
 	case 185:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:825
+//line internal/php/php.y:811
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 186:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:826
+//line internal/php/php.y:812
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 187:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:831
+//line internal/php/php.y:817
 		{
 			yyVAL.node = nil
 		}
 	case 188:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:835
+//line internal/php/php.y:821
 		{
 			yyVAL.node = &ast.StmtFinally{
 				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
@@ -4117,259 +4105,249 @@ yydefault:
 		}
 	case 189:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:848
+//line internal/php/php.y:834
 		{
-			yyVAL.node = &ast.StmtUnset{
-				Vars: []ast.Vertex{yyDollar[1].node},
-			}
+			b := yylex.(*Parser).builder
+			u := b.arena.unsets.get()
+			u.Vars = b.SingleVertex(yyDollar[1].node)
+			yyVAL.node = u
 		}
 	case 190:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:854
+//line internal/php/php.y:841
 		{
-			yyDollar[1].node.(*ast.StmtUnset).Vars = append(yyDollar[1].node.(*ast.StmtUnset).Vars, yyDollar[3].node)
-			yyDollar[1].node.(*ast.StmtUnset).SeparatorTkns = append(yyDollar[1].node.(*ast.StmtUnset).SeparatorTkns, yyDollar[2].token)
+			b := yylex.(*Parser).builder
+			u := yyDollar[1].node.(*ast.StmtUnset)
+			u.Vars = b.AppendVertex(u.Vars, yyDollar[3].node)
+			u.SeparatorTkns = b.appendSep(u.SeparatorTkns, yyDollar[2].token)
 
-			yyVAL.node = yyDollar[1].node
+			yyVAL.node = u
 		}
 	case 191:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:863
+//line internal/php/php.y:852
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 192:
 		yyDollar = yyS[yypt-10 : yypt+1]
-//line internal/php/php.y:868
+//line internal/php/php.y:857
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewFunction(nil, yyDollar[1].token, yyDollar[2].token, yyDollar[3].token, yyDollar[4].token, yyDollar[5].sep, yyDollar[6].token, yyDollar[7].node, yyDollar[8].token, yyDollar[9].list, yyDollar[10].token)
+			yyVAL.node = yylex.(*Parser).builder.NewFunction(nil, yyDollar[1].token, yyDollar[2].token, yyDollar[3].token, yyDollar[4].token, yyDollar[5].sep, yyDollar[6].token, yyDollar[7].tn, yyDollar[8].token, yyDollar[9].list, yyDollar[10].token)
 		}
 	case 193:
 		yyDollar = yyS[yypt-11 : yypt+1]
-//line internal/php/php.y:871
+//line internal/php/php.y:860
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewFunction(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].token, yyDollar[5].token, yyDollar[6].sep, yyDollar[7].token, yyDollar[8].node, yyDollar[9].token, yyDollar[10].list, yyDollar[11].token)
+			yyVAL.node = yylex.(*Parser).builder.NewFunction(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].token, yyDollar[5].token, yyDollar[6].sep, yyDollar[7].token, yyDollar[8].tn, yyDollar[9].token, yyDollar[10].list, yyDollar[11].token)
 		}
 	case 194:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:875
+//line internal/php/php.y:864
 		{
 			yyVAL.token = nil
 		}
 	case 195:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:876
+//line internal/php/php.y:865
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 196:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:880
+//line internal/php/php.y:869
 		{
 			yyVAL.token = nil
 		}
 	case 197:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:881
+//line internal/php/php.y:870
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 198:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:885
+//line internal/php/php.y:874
 		{
 			yyVAL.token = nil
 		}
 	case 199:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:886
+//line internal/php/php.y:875
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 200:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:890
+//line internal/php/php.y:879
 		{
 			yyVAL.list = nil
 		}
 	case 201:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:891
+//line internal/php/php.y:880
 		{
 			yyVAL.list = yyDollar[1].list
 		}
 	case 202:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:895
+//line internal/php/php.y:884
 		{
-			yyVAL.list = []ast.Vertex{yyDollar[1].node}
+			yyVAL.list = yylex.(*Parser).builder.SingleVertex(yyDollar[1].node)
 		}
 	case 203:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:896
+//line internal/php/php.y:885
 		{
-			yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
+			yyVAL.list = yylex.(*Parser).builder.AppendVertex(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 204:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:900
+//line internal/php/php.y:889
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 205:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:901
+//line internal/php/php.y:890
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 206:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:902
+//line internal/php/php.y:891
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 207:
 		yyDollar = yyS[yypt-9 : yypt+1]
-//line internal/php/php.y:908
+//line internal/php/php.y:897
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewClass(yyDollar[1].list, yyDollar[2].list, yyDollar[3].token, yyDollar[4].token, yyDollar[5].node, yyDollar[6].node, yyDollar[7].token, yyDollar[8].list, yyDollar[9].token)
+			yyVAL.node = yylex.(*Parser).builder.NewClass(yyDollar[1].list, yyDollar[2].list, yyDollar[3].token, yyDollar[4].token, yyDollar[5].tn, yyDollar[6].sep, yyDollar[7].token, yyDollar[8].list, yyDollar[9].token)
 		}
 	case 208:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:914
+//line internal/php/php.y:903
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewTrait(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].token, yyDollar[5].list, yyDollar[6].token)
 		}
 	case 209:
 		yyDollar = yyS[yypt-7 : yypt+1]
-//line internal/php/php.y:920
+//line internal/php/php.y:909
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewInterface(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].node, yyDollar[5].token, yyDollar[6].list, yyDollar[7].token)
+			yyVAL.node = yylex.(*Parser).builder.NewInterface(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].sep, yyDollar[5].token, yyDollar[6].list, yyDollar[7].token)
 		}
 	case 210:
 		yyDollar = yyS[yypt-8 : yypt+1]
-//line internal/php/php.y:926
+//line internal/php/php.y:915
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewEnum(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].node, yyDollar[5].node, yyDollar[6].token, yyDollar[7].list, yyDollar[8].token)
+			yyVAL.node = yylex.(*Parser).builder.NewEnum(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].tn, yyDollar[5].sep, yyDollar[6].token, yyDollar[7].list, yyDollar[8].token)
 		}
 	case 211:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:930
+//line internal/php/php.y:919
 		{
-			yyVAL.node = nil
+			yyVAL.tn = nil
 		}
 	case 212:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:931
+//line internal/php/php.y:920
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewEnumType(yyDollar[1].token, yyDollar[2].node)
+			yyVAL.tn = yylex.(*Parser).builder.newTknNode(yyDollar[1].token, yyDollar[2].node)
 		}
 	case 213:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:934
+//line internal/php/php.y:923
 		{
-			yyVAL.node = nil
+			yyVAL.tn = nil
 		}
 	case 214:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:935
+//line internal/php/php.y:924
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewEnumExpr(yyDollar[1].token, yyDollar[2].node)
+			yyVAL.tn = yylex.(*Parser).builder.newTknNode(yyDollar[1].token, yyDollar[2].node)
 		}
 	case 215:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:939
+//line internal/php/php.y:928
 		{
-			yyVAL.node = nil
+			yyVAL.tn = nil
 		}
 	case 216:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:943
+//line internal/php/php.y:932
 		{
-			yyVAL.node = &ast.StmtClass{
-				Position:   yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-				ExtendsTkn: yyDollar[1].token,
-				Extends:    yyDollar[2].node,
-			}
+			yyVAL.tn = yylex.(*Parser).builder.newTknNode(yyDollar[1].token, yyDollar[2].node)
 		}
 	case 217:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:954
+//line internal/php/php.y:939
 		{
-			yyVAL.node = nil
+			yyVAL.sep = nil
 		}
 	case 218:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:958
+//line internal/php/php.y:943
 		{
-			yyVAL.node = &ast.StmtInterface{
-				Position:             yylex.(*Parser).builder.Pos.NewTokenNodeListPosition(yyDollar[1].token, yyDollar[2].node.(*ParserSeparatedList).Items),
-				ExtendsTkn:           yyDollar[1].token,
-				Extends:              yyDollar[2].node.(*ParserSeparatedList).Items,
-				ExtendsSeparatorTkns: yyDollar[2].node.(*ParserSeparatedList).SeparatorTkns,
-			}
+			yyVAL.sep = yylex.(*Parser).builder.withDelimitedOpen(yyDollar[1].token, yyDollar[2].sep)
 		}
 	case 219:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:970
+//line internal/php/php.y:950
 		{
-			yyVAL.node = nil
+			yyVAL.sep = nil
 		}
 	case 220:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:974
+//line internal/php/php.y:954
 		{
-			yyVAL.node = &ast.StmtClass{
-				Position:                yylex.(*Parser).builder.Pos.NewTokenNodeListPosition(yyDollar[1].token, yyDollar[2].node.(*ParserSeparatedList).Items),
-				ImplementsTkn:           yyDollar[1].token,
-				Implements:              yyDollar[2].node.(*ParserSeparatedList).Items,
-				ImplementsSeparatorTkns: yyDollar[2].node.(*ParserSeparatedList).SeparatorTkns,
-			}
+			yyVAL.sep = yylex.(*Parser).builder.withDelimitedOpen(yyDollar[1].token, yyDollar[2].sep)
 		}
 	case 221:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:986
+//line internal/php/php.y:961
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 222:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:990
+//line internal/php/php.y:965
 		{
-			yyVAL.node = &ast.StmtForeach{
-				Position:     yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-				AmpersandTkn: yyDollar[1].token,
-				Var:          yyDollar[2].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.foreaches.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node)
+			n.AmpersandTkn = yyDollar[1].token
+			n.Var = yyDollar[2].node
+			yyVAL.node = n
 		}
 	case 223:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:998
+//line internal/php/php.y:974
 		{
 			yyVAL.node = &ast.ExprList{
 				Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
 				ListTkn:         yyDollar[1].token,
 				OpenBracketTkn:  yyDollar[2].token,
-				Items:           yyDollar[3].node.(*ParserSeparatedList).Items,
-				SeparatorTkns:   yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns,
+				Items:           yyDollar[3].sep.items,
+				SeparatorTkns:   yyDollar[3].sep.seps,
 				CloseBracketTkn: yyDollar[4].token,
 			}
 		}
 	case 224:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1009
+//line internal/php/php.y:985
 		{
 			yyVAL.node = &ast.ExprList{
 				Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
 				OpenBracketTkn:  yyDollar[1].token,
-				Items:           yyDollar[2].node.(*ParserSeparatedList).Items,
-				SeparatorTkns:   yyDollar[2].node.(*ParserSeparatedList).SeparatorTkns,
+				Items:           yyDollar[2].sep.items,
+				SeparatorTkns:   yyDollar[2].sep.seps,
 				CloseBracketTkn: yyDollar[3].token,
 			}
 		}
 	case 225:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1022
+//line internal/php/php.y:998
 		{
 			yyVAL.node = &ast.StmtFor{
 				Position: yylex.(*Parser).builder.Pos.NewNodePosition(yyDollar[1].node),
@@ -4378,159 +4356,170 @@ yydefault:
 		}
 	case 226:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1029
+//line internal/php/php.y:1005
 		{
+			b := yylex.(*Parser).builder
+			sl := b.arena.stmtLists.get()
+			sl.Position = b.Pos.NewNodeListPosition(yyDollar[2].list)
+			sl.Stmts = yyDollar[2].list
 			yyVAL.node = &ast.StmtFor{
-				Position: yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-				ColonTkn: yyDollar[1].token,
-				Stmt: &ast.StmtStmtList{
-					Position: yylex.(*Parser).builder.Pos.NewNodeListPosition(yyDollar[2].list),
-					Stmts:    yyDollar[2].list,
-				},
+				Position:     b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
+				ColonTkn:     yyDollar[1].token,
+				Stmt:         sl,
 				EndForTkn:    yyDollar[3].token,
 				SemiColonTkn: yyDollar[4].token,
 			}
 		}
 	case 227:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1045
+//line internal/php/php.y:1022
 		{
-			yyVAL.node = &ast.StmtForeach{
-				Position: yylex.(*Parser).builder.Pos.NewNodePosition(yyDollar[1].node),
-				Stmt:     yyDollar[1].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.foreaches.get()
+			n.Position = b.Pos.NewNodePosition(yyDollar[1].node)
+			n.Stmt = yyDollar[1].node
+			yyVAL.node = n
 		}
 	case 228:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1052
+//line internal/php/php.y:1030
 		{
-			yyVAL.node = &ast.StmtForeach{
-				Position: yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-				ColonTkn: yyDollar[1].token,
-				Stmt: &ast.StmtStmtList{
-					Position: yylex.(*Parser).builder.Pos.NewNodeListPosition(yyDollar[2].list),
-					Stmts:    yyDollar[2].list,
-				},
-				EndForeachTkn: yyDollar[3].token,
-				SemiColonTkn:  yyDollar[4].token,
-			}
+			b := yylex.(*Parser).builder
+			sl := b.arena.stmtLists.get()
+			sl.Position = b.Pos.NewNodeListPosition(yyDollar[2].list)
+			sl.Stmts = yyDollar[2].list
+			n := b.arena.foreaches.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token)
+			n.ColonTkn = yyDollar[1].token
+			n.Stmt = sl
+			n.EndForeachTkn = yyDollar[3].token
+			n.SemiColonTkn = yyDollar[4].token
+			yyVAL.node = n
 		}
 	case 229:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1068
+//line internal/php/php.y:1047
 		{
-			yyVAL.node = &ast.StmtDeclare{
-				Position: yylex.(*Parser).builder.Pos.NewNodePosition(yyDollar[1].node),
-				Stmt:     yyDollar[1].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.declares.get()
+			n.Position = b.Pos.NewNodePosition(yyDollar[1].node)
+			n.Stmt = yyDollar[1].node
+			yyVAL.node = n
 		}
 	case 230:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1075
+//line internal/php/php.y:1055
 		{
-			yyVAL.node = &ast.StmtDeclare{
-				Position: yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-				ColonTkn: yyDollar[1].token,
-				Stmt: &ast.StmtStmtList{
-					Position: yylex.(*Parser).builder.Pos.NewNodeListPosition(yyDollar[2].list),
-					Stmts:    yyDollar[2].list,
-				},
-				EndDeclareTkn: yyDollar[3].token,
-				SemiColonTkn:  yyDollar[4].token,
-			}
+			b := yylex.(*Parser).builder
+			sl := b.arena.stmtLists.get()
+			sl.Position = b.Pos.NewNodeListPosition(yyDollar[2].list)
+			sl.Stmts = yyDollar[2].list
+			n := b.arena.declares.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token)
+			n.ColonTkn = yyDollar[1].token
+			n.Stmt = sl
+			n.EndDeclareTkn = yyDollar[3].token
+			n.SemiColonTkn = yyDollar[4].token
+			yyVAL.node = n
 		}
 	case 231:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1091
+//line internal/php/php.y:1072
 		{
-			yyVAL.node = &ast.StmtSwitch{
-				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-				OpenCurlyBracketTkn:  yyDollar[1].token,
-				Cases:                yyDollar[2].list,
-				CloseCurlyBracketTkn: yyDollar[3].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.switches.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token)
+			n.OpenCurlyBracketTkn = yyDollar[1].token
+			n.Cases = yyDollar[2].list
+			n.CloseCurlyBracketTkn = yyDollar[3].token
+			yyVAL.node = n
 		}
 	case 232:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1100
+//line internal/php/php.y:1082
 		{
-			yyVAL.node = &ast.StmtSwitch{
-				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-				OpenCurlyBracketTkn:  yyDollar[1].token,
-				CaseSeparatorTkn:     yyDollar[2].token,
-				Cases:                yyDollar[3].list,
-				CloseCurlyBracketTkn: yyDollar[4].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.switches.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token)
+			n.OpenCurlyBracketTkn = yyDollar[1].token
+			n.CaseSeparatorTkn = yyDollar[2].token
+			n.Cases = yyDollar[3].list
+			n.CloseCurlyBracketTkn = yyDollar[4].token
+			yyVAL.node = n
 		}
 	case 233:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1110
+//line internal/php/php.y:1093
 		{
-			yyVAL.node = &ast.StmtSwitch{
-				Position:     yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-				ColonTkn:     yyDollar[1].token,
-				Cases:        yyDollar[2].list,
-				EndSwitchTkn: yyDollar[3].token,
-				SemiColonTkn: yyDollar[4].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.switches.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token)
+			n.ColonTkn = yyDollar[1].token
+			n.Cases = yyDollar[2].list
+			n.EndSwitchTkn = yyDollar[3].token
+			n.SemiColonTkn = yyDollar[4].token
+			yyVAL.node = n
 		}
 	case 234:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:1120
+//line internal/php/php.y:1104
 		{
-			yyVAL.node = &ast.StmtSwitch{
-				Position:         yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[5].token),
-				ColonTkn:         yyDollar[1].token,
-				CaseSeparatorTkn: yyDollar[2].token,
-				Cases:            yyDollar[3].list,
-				EndSwitchTkn:     yyDollar[4].token,
-				SemiColonTkn:     yyDollar[5].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.switches.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[5].token)
+			n.ColonTkn = yyDollar[1].token
+			n.CaseSeparatorTkn = yyDollar[2].token
+			n.Cases = yyDollar[3].list
+			n.EndSwitchTkn = yyDollar[4].token
+			n.SemiColonTkn = yyDollar[5].token
+			yyVAL.node = n
 		}
 	case 235:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1134
+//line internal/php/php.y:1119
 		{
 			yyVAL.list = nil
 		}
 	case 236:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:1138
+//line internal/php/php.y:1123
 		{
-			yyVAL.list = append(yyDollar[1].list, &ast.StmtCase{
-				Position:         yylex.(*Parser).builder.Pos.NewTokenNodeListPosition(yyDollar[2].token, yyDollar[5].list),
-				CaseTkn:          yyDollar[2].token,
-				Cond:             yyDollar[3].node,
-				CaseSeparatorTkn: yyDollar[4].token,
-				Stmts:            yyDollar[5].list,
-			})
+			b := yylex.(*Parser).builder
+			n := b.arena.cases.get()
+			n.Position = b.Pos.NewTokenNodeListPosition(yyDollar[2].token, yyDollar[5].list)
+			n.CaseTkn = yyDollar[2].token
+			n.Cond = yyDollar[3].node
+			n.CaseSeparatorTkn = yyDollar[4].token
+			n.Stmts = yyDollar[5].list
+			yyVAL.list = b.AppendVertex(yyDollar[1].list, n)
 		}
 	case 237:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1148
+//line internal/php/php.y:1134
 		{
-			yyVAL.list = append(yyDollar[1].list, &ast.StmtDefault{
-				Position:         yylex.(*Parser).builder.Pos.NewTokenNodeListPosition(yyDollar[2].token, yyDollar[4].list),
-				DefaultTkn:       yyDollar[2].token,
-				CaseSeparatorTkn: yyDollar[3].token,
-				Stmts:            yyDollar[4].list,
-			})
+			b := yylex.(*Parser).builder
+			n := b.arena.defaults.get()
+			n.Position = b.Pos.NewTokenNodeListPosition(yyDollar[2].token, yyDollar[4].list)
+			n.DefaultTkn = yyDollar[2].token
+			n.CaseSeparatorTkn = yyDollar[3].token
+			n.Stmts = yyDollar[4].list
+			yyVAL.list = b.AppendVertex(yyDollar[1].list, n)
 		}
 	case 238:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1159
+//line internal/php/php.y:1146
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 239:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1160
+//line internal/php/php.y:1147
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 240:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1165
+//line internal/php/php.y:1152
 		{
 			yyVAL.node = &ast.StmtWhile{
 				Position: yylex.(*Parser).builder.Pos.NewNodePosition(yyDollar[1].node),
@@ -4539,108 +4528,115 @@ yydefault:
 		}
 	case 241:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1172
+//line internal/php/php.y:1159
 		{
+			b := yylex.(*Parser).builder
+			sl := b.arena.stmtLists.get()
+			sl.Position = b.Pos.NewNodeListPosition(yyDollar[2].list)
+			sl.Stmts = yyDollar[2].list
 			yyVAL.node = &ast.StmtWhile{
-				Position: yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-				ColonTkn: yyDollar[1].token,
-				Stmt: &ast.StmtStmtList{
-					Position: yylex.(*Parser).builder.Pos.NewNodeListPosition(yyDollar[2].list),
-					Stmts:    yyDollar[2].list,
-				},
+				Position:     b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
+				ColonTkn:     yyDollar[1].token,
+				Stmt:         sl,
 				EndWhileTkn:  yyDollar[3].token,
 				SemiColonTkn: yyDollar[4].token,
 			}
 		}
 	case 242:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:1188
+//line internal/php/php.y:1176
 		{
-			yyVAL.node = &ast.StmtIf{
-				Position:            yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[5].node),
-				IfTkn:               yyDollar[1].token,
-				OpenParenthesisTkn:  yyDollar[2].token,
-				Cond:                yyDollar[3].node,
-				CloseParenthesisTkn: yyDollar[4].token,
-				Stmt:                yyDollar[5].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.ifs.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[5].node)
+			n.IfTkn = yyDollar[1].token
+			n.OpenParenthesisTkn = yyDollar[2].token
+			n.Cond = yyDollar[3].node
+			n.CloseParenthesisTkn = yyDollar[4].token
+			n.Stmt = yyDollar[5].node
+			yyVAL.node = n
 		}
 	case 243:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:1199
+//line internal/php/php.y:1188
 		{
-			yyDollar[1].node.(*ast.StmtIf).ElseIf = append(yyDollar[1].node.(*ast.StmtIf).ElseIf, &ast.StmtElseIf{
-				Position:            yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[2].token, yyDollar[6].node),
-				ElseIfTkn:           yyDollar[2].token,
-				OpenParenthesisTkn:  yyDollar[3].token,
-				Cond:                yyDollar[4].node,
-				CloseParenthesisTkn: yyDollar[5].token,
-				Stmt:                yyDollar[6].node,
-			})
-
-			yyDollar[1].node.(*ast.StmtIf).Position = yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[6].node)
+			b := yylex.(*Parser).builder
+			n := b.arena.elseIfs.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[2].token, yyDollar[6].node)
+			n.ElseIfTkn = yyDollar[2].token
+			n.OpenParenthesisTkn = yyDollar[3].token
+			n.Cond = yyDollar[4].node
+			n.CloseParenthesisTkn = yyDollar[5].token
+			n.Stmt = yyDollar[6].node
+			ifStmt := yyDollar[1].node.(*ast.StmtIf)
+			ifStmt.ElseIf = b.AppendVertex(ifStmt.ElseIf, n)
+			ifStmt.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[6].node)
 
 			yyVAL.node = yyDollar[1].node
 		}
 	case 244:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1217
+//line internal/php/php.y:1207
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 245:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1221
+//line internal/php/php.y:1211
 		{
-			yyDollar[1].node.(*ast.StmtIf).Else = &ast.StmtElse{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[2].token, yyDollar[3].node),
-				ElseTkn:  yyDollar[2].token,
-				Stmt:     yyDollar[3].node,
-			}
-
-			yyDollar[1].node.(*ast.StmtIf).Position = yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			b := yylex.(*Parser).builder
+			e := b.arena.elses.get()
+			e.Position = b.Pos.NewTokenNodePosition(yyDollar[2].token, yyDollar[3].node)
+			e.ElseTkn = yyDollar[2].token
+			e.Stmt = yyDollar[3].node
+			ifStmt := yyDollar[1].node.(*ast.StmtIf)
+			ifStmt.Else = e
+			ifStmt.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
 
 			yyVAL.node = yyDollar[1].node
 		}
 	case 246:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:1236
+//line internal/php/php.y:1227
 		{
-			yyVAL.node = &ast.StmtIf{
-				Position:            yylex.(*Parser).builder.Pos.NewTokenNodeListPosition(yyDollar[1].token, yyDollar[6].list),
-				IfTkn:               yyDollar[1].token,
-				OpenParenthesisTkn:  yyDollar[2].token,
-				Cond:                yyDollar[3].node,
-				CloseParenthesisTkn: yyDollar[4].token,
-				ColonTkn:            yyDollar[5].token,
-				Stmt: &ast.StmtStmtList{
-					Position: yylex.(*Parser).builder.Pos.NewNodeListPosition(yyDollar[6].list),
-					Stmts:    yyDollar[6].list,
-				},
-			}
+			b := yylex.(*Parser).builder
+			sl := b.arena.stmtLists.get()
+			sl.Position = b.Pos.NewNodeListPosition(yyDollar[6].list)
+			sl.Stmts = yyDollar[6].list
+			n := b.arena.ifs.get()
+			n.Position = b.Pos.NewTokenNodeListPosition(yyDollar[1].token, yyDollar[6].list)
+			n.IfTkn = yyDollar[1].token
+			n.OpenParenthesisTkn = yyDollar[2].token
+			n.Cond = yyDollar[3].node
+			n.CloseParenthesisTkn = yyDollar[4].token
+			n.ColonTkn = yyDollar[5].token
+			n.Stmt = sl
+			yyVAL.node = n
 		}
 	case 247:
 		yyDollar = yyS[yypt-7 : yypt+1]
-//line internal/php/php.y:1251
+//line internal/php/php.y:1243
 		{
-			yyDollar[1].node.(*ast.StmtIf).ElseIf = append(yyDollar[1].node.(*ast.StmtIf).ElseIf, &ast.StmtElseIf{
-				Position:            yylex.(*Parser).builder.Pos.NewTokenNodeListPosition(yyDollar[2].token, yyDollar[7].list),
-				ElseIfTkn:           yyDollar[2].token,
-				OpenParenthesisTkn:  yyDollar[3].token,
-				Cond:                yyDollar[4].node,
-				CloseParenthesisTkn: yyDollar[5].token,
-				ColonTkn:            yyDollar[6].token,
-				Stmt: &ast.StmtStmtList{
-					Position: yylex.(*Parser).builder.Pos.NewNodeListPosition(yyDollar[7].list),
-					Stmts:    yyDollar[7].list,
-				},
-			})
+			b := yylex.(*Parser).builder
+			sl := b.arena.stmtLists.get()
+			sl.Position = b.Pos.NewNodeListPosition(yyDollar[7].list)
+			sl.Stmts = yyDollar[7].list
+			n := b.arena.elseIfs.get()
+			n.Position = b.Pos.NewTokenNodeListPosition(yyDollar[2].token, yyDollar[7].list)
+			n.ElseIfTkn = yyDollar[2].token
+			n.OpenParenthesisTkn = yyDollar[3].token
+			n.Cond = yyDollar[4].node
+			n.CloseParenthesisTkn = yyDollar[5].token
+			n.ColonTkn = yyDollar[6].token
+			n.Stmt = sl
+			ifStmt := yyDollar[1].node.(*ast.StmtIf)
+			ifStmt.ElseIf = b.AppendVertex(ifStmt.ElseIf, n)
 
 			yyVAL.node = yyDollar[1].node
 		}
 	case 248:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1271
+//line internal/php/php.y:1265
 		{
 			yyDollar[1].node.(*ast.StmtIf).EndIfTkn = yyDollar[2].token
 			yyDollar[1].node.(*ast.StmtIf).SemiColonTkn = yyDollar[3].token
@@ -4650,367 +4646,367 @@ yydefault:
 		}
 	case 249:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:1279
+//line internal/php/php.y:1273
 		{
-			yyDollar[1].node.(*ast.StmtIf).Else = &ast.StmtElse{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodeListPosition(yyDollar[2].token, yyDollar[4].list),
-				ElseTkn:  yyDollar[2].token,
-				ColonTkn: yyDollar[3].token,
-				Stmt: &ast.StmtStmtList{
-					Position: yylex.(*Parser).builder.Pos.NewNodeListPosition(yyDollar[4].list),
-					Stmts:    yyDollar[4].list,
-				},
-			}
-			yyDollar[1].node.(*ast.StmtIf).EndIfTkn = yyDollar[5].token
-			yyDollar[1].node.(*ast.StmtIf).SemiColonTkn = yyDollar[6].token
-			yyDollar[1].node.(*ast.StmtIf).Position = yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[6].token)
+			b := yylex.(*Parser).builder
+			sl := b.arena.stmtLists.get()
+			sl.Position = b.Pos.NewNodeListPosition(yyDollar[4].list)
+			sl.Stmts = yyDollar[4].list
+			e := b.arena.elses.get()
+			e.Position = b.Pos.NewTokenNodeListPosition(yyDollar[2].token, yyDollar[4].list)
+			e.ElseTkn = yyDollar[2].token
+			e.ColonTkn = yyDollar[3].token
+			e.Stmt = sl
+			ifStmt := yyDollar[1].node.(*ast.StmtIf)
+			ifStmt.Else = e
+			ifStmt.EndIfTkn = yyDollar[5].token
+			ifStmt.SemiColonTkn = yyDollar[6].token
+			ifStmt.Position = b.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[6].token)
 
 			yyVAL.node = yyDollar[1].node
 		}
 	case 250:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1298
+//line internal/php/php.y:1294
 		{
-			yyVAL.sep = appendItem(yyDollar[1].sep, yyDollar[2].token, nil)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, nil)
 		}
 	case 251:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1299
+//line internal/php/php.y:1295
 		{
-			yyVAL.sep = delimited{}
+			yyVAL.sep = nil
 		}
 	case 252:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1303
+//line internal/php/php.y:1299
 		{
-			yyVAL.sep = singleItem(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 253:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1304
+//line internal/php/php.y:1300
 		{
-			yyVAL.sep = appendItem(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 254:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1308
+//line internal/php/php.y:1304
 		{
 			yyVAL.list = nil
 		}
 	case 255:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1309
+//line internal/php/php.y:1305
 		{
-			if yyDollar[2].node != nil {
-				yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
-			}
+			yyVAL.list = yylex.(*Parser).builder.AppendVertex(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 256:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1317
+//line internal/php/php.y:1309
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 257:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1318
+//line internal/php/php.y:1310
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 258:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1319
+//line internal/php/php.y:1311
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 259:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1320
+//line internal/php/php.y:1312
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 260:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1321
+//line internal/php/php.y:1313
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 261:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1322
+//line internal/php/php.y:1314
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 262:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1323
+//line internal/php/php.y:1315
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 263:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1324
+//line internal/php/php.y:1316
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 264:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:1330
+//line internal/php/php.y:1322
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewParameter(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].token, nil, nil, false)
 		}
 	case 265:
 		yyDollar = yyS[yypt-8 : yypt+1]
-//line internal/php/php.y:1333
+//line internal/php/php.y:1325
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewParameter(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].token, yyDollar[7].token, yyDollar[8].node, true)
 		}
 	case 266:
 		yyDollar = yyS[yypt-9 : yypt+1]
-//line internal/php/php.y:1336
+//line internal/php/php.y:1328
 		{
 			yyVAL.node = yylex.(*Parser).builder.WithParameterHooks(yylex.(*Parser).builder.NewParameter(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].token, nil, nil, false), yyDollar[8].hooks, yyDollar[9].token)
 		}
 	case 267:
 		yyDollar = yyS[yypt-11 : yypt+1]
-//line internal/php/php.y:1339
+//line internal/php/php.y:1331
 		{
 			yyVAL.node = yylex.(*Parser).builder.WithParameterHooks(yylex.(*Parser).builder.NewParameter(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].token, yyDollar[7].token, yyDollar[8].node, true), yyDollar[10].hooks, yyDollar[11].token)
 		}
 	case 268:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1343
+//line internal/php/php.y:1335
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 269:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1344
+//line internal/php/php.y:1336
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNullableType(yyDollar[1].token, yyDollar[2].node)
 		}
 	case 270:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1345
+//line internal/php/php.y:1337
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewUnionType(yyDollar[1].node)
+			yyVAL.node = yylex.(*Parser).builder.NewUnionType(yyDollar[1].sep)
 		}
 	case 271:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1346
+//line internal/php/php.y:1338
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewIntersectionType(yyDollar[1].node)
+			yyVAL.node = yylex.(*Parser).builder.NewIntersectionType(yyDollar[1].sep)
 		}
 	case 272:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1350
+//line internal/php/php.y:1342
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 273:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1351
+//line internal/php/php.y:1343
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameType(yyDollar[1].token)
 		}
 	case 274:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1355
+//line internal/php/php.y:1347
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameType(yyDollar[1].token)
 		}
 	case 275:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1356
+//line internal/php/php.y:1348
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNameType(yyDollar[1].token)
 		}
 	case 276:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1357
+//line internal/php/php.y:1349
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 277:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1361
+//line internal/php/php.y:1353
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 278:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1362
+//line internal/php/php.y:1354
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewIntersectionType(yyDollar[2].node)
+			yyVAL.node = yylex.(*Parser).builder.NewIntersectionType(yyDollar[2].sep)
 		}
 	case 279:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1366
+//line internal/php/php.y:1358
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 280:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1367
+//line internal/php/php.y:1359
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewIntersectionType(yyDollar[2].node)
+			yyVAL.node = yylex.(*Parser).builder.NewIntersectionType(yyDollar[2].sep)
 		}
 	case 281:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1371
+//line internal/php/php.y:1363
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedListWithTwoElements(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.twoDelimited(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 282:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1372
+//line internal/php/php.y:1364
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 283:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1377
+//line internal/php/php.y:1369
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedListWithTwoElements(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.twoDelimited(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 284:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1379
+//line internal/php/php.y:1371
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 285:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1384
+//line internal/php/php.y:1376
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedListWithTwoElements(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.twoDelimited(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 286:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1386
+//line internal/php/php.y:1378
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 287:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1391
+//line internal/php/php.y:1383
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedListWithTwoElements(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.twoDelimited(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 288:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1393
+//line internal/php/php.y:1385
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 289:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1397
+//line internal/php/php.y:1389
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 290:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1398
+//line internal/php/php.y:1390
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNullableType(yyDollar[1].token, yyDollar[2].node)
 		}
 	case 291:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1399
+//line internal/php/php.y:1391
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewUnionType(yyDollar[1].node)
+			yyVAL.node = yylex.(*Parser).builder.NewUnionType(yyDollar[1].sep)
 		}
 	case 292:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1400
+//line internal/php/php.y:1392
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewIntersectionType(yyDollar[1].node)
+			yyVAL.node = yylex.(*Parser).builder.NewIntersectionType(yyDollar[1].sep)
 		}
 	case 293:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1404
+//line internal/php/php.y:1396
 		{
 			yyVAL.node = nil
 		}
 	case 294:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1405
+//line internal/php/php.y:1397
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 295:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1409
+//line internal/php/php.y:1401
 		{
-			yyVAL.node = &ReturnType{}
+			yyVAL.tn = nil
 		}
 	case 296:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1410
+//line internal/php/php.y:1402
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewReturnType(yyDollar[1].token, yyDollar[2].node)
+			yyVAL.tn = yylex.(*Parser).builder.newTknNode(yyDollar[1].token, yyDollar[2].node)
 		}
 	case 297:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1414
+//line internal/php/php.y:1406
 		{
-			yyVAL.sep = delimited{open: yyDollar[1].token, close: yyDollar[2].token}
+			yyVAL.sep = yylex.(*Parser).builder.newDelimited(yyDollar[1].token, nil, yyDollar[2].token)
 		}
 	case 298:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1416
+//line internal/php/php.y:1408
 		{
-			args := appendItem(yyDollar[2].sep, yyDollar[3].token, nil)
+			args := yylex.(*Parser).builder.appendDelimited(yyDollar[2].sep, yyDollar[3].token, nil)
 			args.open = yyDollar[1].token
 			args.close = yyDollar[4].token
 			yyVAL.sep = args
 		}
 	case 299:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1422
+//line internal/php/php.y:1414
 		{
-			yyVAL.sep = delimited{open: yyDollar[1].token, extra: yyDollar[2].token, close: yyDollar[3].token}
+			yyVAL.sep = yylex.(*Parser).builder.newDelimited(yyDollar[1].token, yyDollar[2].token, yyDollar[3].token)
 		}
 	case 300:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1426
+//line internal/php/php.y:1418
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 301:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1430
+//line internal/php/php.y:1422
 		{
-			yyVAL.sep = singleItem(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 302:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1432
+//line internal/php/php.y:1424
 		{
-			yyVAL.sep = appendItem(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 303:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1436
+//line internal/php/php.y:1428
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewArgument(yyDollar[1].node)
 		}
 	case 304:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1437
+//line internal/php/php.y:1429
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewVariadicArgument(yyDollar[1].token, yyDollar[2].node)
 		}
 	case 305:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1438
+//line internal/php/php.y:1430
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNamedArgument(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 306:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1439
+//line internal/php/php.y:1431
 		{
 			// PHP 8.6 partial function application placeholder.
 			if !yylex.(*Parser).versionAtLeast(8, 6) {
@@ -5020,7 +5016,7 @@ yydefault:
 		}
 	case 307:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1446
+//line internal/php/php.y:1438
 		{
 			// Variadic placeholder; a lone `foo(...)` still reduces
 			// through the first-class callable argument_list rule.
@@ -5031,7 +5027,7 @@ yydefault:
 		}
 	case 308:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1454
+//line internal/php/php.y:1446
 		{
 			if !yylex.(*Parser).versionAtLeast(8, 6) {
 				yylex.(*Parser).Error("partial function application requires PHP 8.6")
@@ -5040,7 +5036,7 @@ yydefault:
 		}
 	case 309:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1464
+//line internal/php/php.y:1456
 		{
 			yyDollar[1].node.(*ast.StmtGlobal).Vars = append(yyDollar[1].node.(*ast.StmtGlobal).Vars, yyDollar[3].node)
 			yyDollar[1].node.(*ast.StmtGlobal).SeparatorTkns = append(yyDollar[1].node.(*ast.StmtGlobal).SeparatorTkns, yyDollar[2].token)
@@ -5049,7 +5045,7 @@ yydefault:
 		}
 	case 310:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1471
+//line internal/php/php.y:1463
 		{
 			yyVAL.node = &ast.StmtGlobal{
 				Vars: []ast.Vertex{yyDollar[1].node},
@@ -5057,13 +5053,13 @@ yydefault:
 		}
 	case 311:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1479
+//line internal/php/php.y:1471
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 312:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1484
+//line internal/php/php.y:1476
 		{
 			yyDollar[1].node.(*ast.StmtStatic).Vars = append(yyDollar[1].node.(*ast.StmtStatic).Vars, yyDollar[3].node)
 			yyDollar[1].node.(*ast.StmtStatic).SeparatorTkns = append(yyDollar[1].node.(*ast.StmtStatic).SeparatorTkns, yyDollar[2].token)
@@ -5072,7 +5068,7 @@ yydefault:
 		}
 	case 313:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1491
+//line internal/php/php.y:1483
 		{
 			yyVAL.node = &ast.StmtStatic{
 				Vars: []ast.Vertex{yyDollar[1].node},
@@ -5080,7 +5076,7 @@ yydefault:
 		}
 	case 314:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1500
+//line internal/php/php.y:1492
 		{
 			yyVAL.node = &ast.StmtStaticVar{
 				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
@@ -5096,7 +5092,7 @@ yydefault:
 		}
 	case 315:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1514
+//line internal/php/php.y:1506
 		{
 			yyVAL.node = &ast.StmtStaticVar{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[3].node),
@@ -5114,86 +5110,68 @@ yydefault:
 		}
 	case 316:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1532
+//line internal/php/php.y:1524
 		{
-			yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
+			yyVAL.list = yylex.(*Parser).builder.AppendVertex(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 317:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1533
+//line internal/php/php.y:1525
 		{
 			yyVAL.list = nil
 		}
 	case 318:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:1538
+//line internal/php/php.y:1530
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewPropertyList(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yyDollar[4].node, yyDollar[5].token)
+			yyVAL.node = yylex.(*Parser).builder.NewPropertyList(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yyDollar[4].sep, yyDollar[5].token)
 		}
 	case 319:
 		yyDollar = yyS[yypt-7 : yypt+1]
-//line internal/php/php.y:1540
+//line internal/php/php.y:1532
 		{
-			prop := &ast.StmtProperty{
-				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[4].token),
-				Var: &ast.ExprVariable{
-					Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[4].token),
-					Name: &ast.Identifier{
-						Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[4].token),
-						IdentifierTkn: yyDollar[4].token,
-						Value:         yyDollar[4].token.Value,
-					},
-				},
-			}
-			list := yylex.(*Parser).builder.NewPropertyList(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yylex.(*Parser).builder.NewSeparatedList(prop), yyDollar[7].token)
+			prop := yylex.(*Parser).builder.NewProperty(yyDollar[4].token, nil, nil)
+			list := yylex.(*Parser).builder.NewPropertyList(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yylex.(*Parser).builder.singleDelimited(prop), yyDollar[7].token)
 			list.Hooked = true
-			list.Hooks = yyDollar[6].hooks
+			if yyDollar[6].hooks != nil {
+				list.Hooks = yyDollar[6].hooks.items
+			}
 			yyVAL.node = list
 		}
 	case 320:
 		yyDollar = yyS[yypt-9 : yypt+1]
-//line internal/php/php.y:1558
+//line internal/php/php.y:1542
 		{
-			prop := &ast.StmtProperty{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[4].token, yyDollar[6].node),
-				Var: &ast.ExprVariable{
-					Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[4].token),
-					Name: &ast.Identifier{
-						Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[4].token),
-						IdentifierTkn: yyDollar[4].token,
-						Value:         yyDollar[4].token.Value,
-					},
-				},
-				EqualTkn: yyDollar[5].token,
-				Expr:     yyDollar[6].node,
-			}
-			list := yylex.(*Parser).builder.NewPropertyList(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yylex.(*Parser).builder.NewSeparatedList(prop), yyDollar[9].token)
+			prop := yylex.(*Parser).builder.NewProperty(yyDollar[4].token, yyDollar[5].token, yyDollar[6].node)
+			list := yylex.(*Parser).builder.NewPropertyList(yyDollar[1].list, yyDollar[2].list, yyDollar[3].node, yylex.(*Parser).builder.singleDelimited(prop), yyDollar[9].token)
 			list.Hooked = true
-			list.Hooks = yyDollar[8].hooks
+			if yyDollar[8].hooks != nil {
+				list.Hooks = yyDollar[8].hooks.items
+			}
 			yyVAL.node = list
 		}
 	case 321:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:1578
+//line internal/php/php.y:1552
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewClassConstList(yyDollar[1].list, yyDollar[2].list, yyDollar[3].token, yyDollar[4].sep, yyDollar[5].token)
 		}
 	case 322:
 		yyDollar = yyS[yypt-10 : yypt+1]
-//line internal/php/php.y:1580
+//line internal/php/php.y:1554
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewClassMethod(yyDollar[1].list, yyDollar[2].list, yyDollar[3].token, yyDollar[4].token, yyDollar[5].token, yyDollar[6].token, yyDollar[7].sep, yyDollar[8].token, yyDollar[9].node, yyDollar[10].node)
+			yyVAL.node = yylex.(*Parser).builder.NewClassMethod(yyDollar[1].list, yyDollar[2].list, yyDollar[3].token, yyDollar[4].token, yyDollar[5].token, yyDollar[6].token, yyDollar[7].sep, yyDollar[8].token, yyDollar[9].tn, yyDollar[10].node)
 		}
 	case 323:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1582
+//line internal/php/php.y:1556
 		{
-			traitUse := &ast.StmtTraitUse{
-				Position:      yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[3].node),
-				UseTkn:        yyDollar[1].token,
-				Traits:        yyDollar[2].node.(*ParserSeparatedList).Items,
-				SeparatorTkns: yyDollar[2].node.(*ParserSeparatedList).SeparatorTkns,
-			}
+			b := yylex.(*Parser).builder
+			traitUse := b.arena.traitUses.get()
+			traitUse.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[3].node)
+			traitUse.UseTkn = yyDollar[1].token
+			traitUse.Traits = yyDollar[2].sep.getItems()
+			traitUse.SeparatorTkns = yyDollar[2].sep.getSeps()
 
 			switch n := yyDollar[3].node.(type) {
 			case *TraitAdaptationList:
@@ -5208,34 +5186,35 @@ yydefault:
 		}
 	case 324:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:1602
+//line internal/php/php.y:1576
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewEnumCase(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].node, yyDollar[5].token)
+			yyVAL.node = yylex.(*Parser).builder.NewEnumCase(yyDollar[1].list, yyDollar[2].token, yyDollar[3].token, yyDollar[4].tn, yyDollar[5].token)
 		}
 	case 325:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1606
+//line internal/php/php.y:1580
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 326:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1607
+//line internal/php/php.y:1581
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 327:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1612
+//line internal/php/php.y:1586
 		{
-			yyVAL.node = &ast.StmtNop{
-				Position:     yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				SemiColonTkn: yyDollar[1].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.nops.get()
+			n.Position = b.Pos.NewTokenPosition(yyDollar[1].token)
+			n.SemiColonTkn = yyDollar[1].token
+			yyVAL.node = n
 		}
 	case 328:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1619
+//line internal/php/php.y:1594
 		{
 			yyVAL.node = &TraitAdaptationList{
 				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[2].token),
@@ -5245,7 +5224,7 @@ yydefault:
 		}
 	case 329:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1627
+//line internal/php/php.y:1602
 		{
 			yyVAL.node = &TraitAdaptationList{
 				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -5256,19 +5235,19 @@ yydefault:
 		}
 	case 330:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1638
+//line internal/php/php.y:1613
 		{
 			yyVAL.list = []ast.Vertex{yyDollar[1].node}
 		}
 	case 331:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1639
+//line internal/php/php.y:1614
 		{
 			yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 332:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1644
+//line internal/php/php.y:1619
 		{
 			yyDollar[1].node.(*ast.StmtTraitUsePrecedence).SemiColonTkn = yyDollar[2].token
 
@@ -5276,7 +5255,7 @@ yydefault:
 		}
 	case 333:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1650
+//line internal/php/php.y:1625
 		{
 			yyDollar[1].node.(*ast.StmtTraitUseAlias).SemiColonTkn = yyDollar[2].token
 
@@ -5284,21 +5263,21 @@ yydefault:
 		}
 	case 334:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1659
+//line internal/php/php.y:1634
 		{
 			yyVAL.node = &ast.StmtTraitUsePrecedence{
-				Position:       yylex.(*Parser).builder.Pos.NewNodeNodeListPosition(yyDollar[1].node, yyDollar[3].node.(*ParserSeparatedList).Items),
+				Position:       yylex.(*Parser).builder.Pos.NewNodeNodeListPosition(yyDollar[1].node, yyDollar[3].sep.items),
 				Trait:          yyDollar[1].node.(*TraitMethodRef).Trait,
 				DoubleColonTkn: yyDollar[1].node.(*TraitMethodRef).DoubleColonTkn,
 				Method:         yyDollar[1].node.(*TraitMethodRef).Method,
 				InsteadofTkn:   yyDollar[2].token,
-				Insteadof:      yyDollar[3].node.(*ParserSeparatedList).Items,
-				SeparatorTkns:  yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns,
+				Insteadof:      yyDollar[3].sep.items,
+				SeparatorTkns:  yyDollar[3].sep.seps,
 			}
 		}
 	case 335:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1674
+//line internal/php/php.y:1649
 		{
 			yyVAL.node = &ast.StmtTraitUseAlias{
 				Position:       yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[3].token),
@@ -5315,7 +5294,7 @@ yydefault:
 		}
 	case 336:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1689
+//line internal/php/php.y:1664
 		{
 			yyVAL.node = &ast.StmtTraitUseAlias{
 				Position:       yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[3].token),
@@ -5332,7 +5311,7 @@ yydefault:
 		}
 	case 337:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1704
+//line internal/php/php.y:1679
 		{
 			yyVAL.node = &ast.StmtTraitUseAlias{
 				Position:       yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[4].token),
@@ -5350,7 +5329,7 @@ yydefault:
 		}
 	case 338:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1720
+//line internal/php/php.y:1695
 		{
 			yyVAL.node = &ast.StmtTraitUseAlias{
 				Position:       yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -5363,7 +5342,7 @@ yydefault:
 		}
 	case 339:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1734
+//line internal/php/php.y:1709
 		{
 			yyVAL.node = &TraitMethodRef{
 				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
@@ -5376,13 +5355,13 @@ yydefault:
 		}
 	case 340:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1745
+//line internal/php/php.y:1720
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 341:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1752
+//line internal/php/php.y:1727
 		{
 			yyVAL.node = &TraitMethodRef{
 				Position:       yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[3].token),
@@ -5397,540 +5376,434 @@ yydefault:
 		}
 	case 342:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1768
+//line internal/php/php.y:1743
 		{
-			yyVAL.node = &ast.StmtNop{
-				Position:     yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				SemiColonTkn: yyDollar[1].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.nops.get()
+			n.Position = b.Pos.NewTokenPosition(yyDollar[1].token)
+			n.SemiColonTkn = yyDollar[1].token
+			yyVAL.node = n
 		}
 	case 343:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1775
+//line internal/php/php.y:1751
 		{
-			yyVAL.node = &ast.StmtStmtList{
-				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-				OpenCurlyBracketTkn:  yyDollar[1].token,
-				Stmts:                yyDollar[2].list,
-				CloseCurlyBracketTkn: yyDollar[3].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewStmtList(yyDollar[1].token, yyDollar[2].list, yyDollar[3].token)
 		}
 	case 344:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1786
+//line internal/php/php.y:1755
 		{
 			yyVAL.list = yyDollar[1].list
 		}
 	case 345:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1787
+//line internal/php/php.y:1756
 		{
-			yyVAL.list = []ast.Vertex{yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)}
+			yyVAL.list = yylex.(*Parser).builder.SingleVertex(yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token))
 		}
 	case 346:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1791
+//line internal/php/php.y:1760
 		{
 			yyVAL.list = nil
 		}
 	case 347:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1792
+//line internal/php/php.y:1761
 		{
 			yyVAL.list = yyDollar[1].list
 		}
 	case 348:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1796
+//line internal/php/php.y:1765
 		{
-			if yyDollar[1].node != nil {
-				yyVAL.list = []ast.Vertex{yyDollar[1].node}
-			}
+			yyVAL.list = yylex.(*Parser).builder.SingleVertex(yyDollar[1].node)
 		}
 	case 349:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1801
+//line internal/php/php.y:1766
 		{
-			if yyDollar[2].node != nil {
-				yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
-			}
+			yyVAL.list = yylex.(*Parser).builder.AppendVertex(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 350:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1809
+//line internal/php/php.y:1770
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 351:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1810
+//line internal/php/php.y:1771
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 352:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1811
+//line internal/php/php.y:1772
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 353:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1812
+//line internal/php/php.y:1773
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 354:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1813
+//line internal/php/php.y:1774
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 355:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1814
+//line internal/php/php.y:1775
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 356:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1815
+//line internal/php/php.y:1776
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 357:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1816
+//line internal/php/php.y:1777
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 358:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1817
+//line internal/php/php.y:1778
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 359:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1818
+//line internal/php/php.y:1779
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 360:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1822
+//line internal/php/php.y:1783
 		{
-			yyVAL.hooks = []ast.PropertyHook{yyDollar[1].hook}
+			yyVAL.hooks = yylex.(*Parser).builder.singleHookList(yyDollar[1].hook)
 		}
 	case 361:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1823
+//line internal/php/php.y:1784
 		{
-			yyVAL.hooks = append(yyDollar[1].hooks, yyDollar[2].hook)
+			yyVAL.hooks = yylex.(*Parser).builder.appendHookList(yyDollar[1].hooks, yyDollar[2].hook)
 		}
 	case 362:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:1828
+//line internal/php/php.y:1789
 		{
 			yyVAL.hook = yylex.(*Parser).builder.NewPropertyHook(yyDollar[2].token, yyDollar[3].token, yyDollar[4].token, yyDollar[6].hook)
 		}
 	case 363:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1832
+//line internal/php/php.y:1793
 		{
 			yyVAL.token = nil
 		}
 	case 364:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1833
+//line internal/php/php.y:1794
 		{
 			yyVAL.token = yyDollar[1].token
 		}
 	case 365:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1837
+//line internal/php/php.y:1798
 		{
 			yyVAL.token = nil
 		}
 	case 366:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1838
+//line internal/php/php.y:1799
 		{
 			yyVAL.token = nil
 		}
 	case 367:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1842
+//line internal/php/php.y:1803
 		{
-			yyVAL.hook = ast.PropertyHook{Kind: ast.PropertyHookSemi}
+			yyVAL.hook = &ast.PropertyHook{Kind: ast.PropertyHookSemi}
 		}
 	case 368:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1843
+//line internal/php/php.y:1804
 		{
-			yyVAL.hook = ast.PropertyHook{Kind: ast.PropertyHookShort, Body: yyDollar[2].node}
+			yyVAL.hook = &ast.PropertyHook{Kind: ast.PropertyHookShort, Body: yyDollar[2].node}
 		}
 	case 369:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1844
+//line internal/php/php.y:1805
 		{
-			yyVAL.hook = ast.PropertyHook{Kind: ast.PropertyHookBlock, Stmts: yyDollar[2].list}
+			yyVAL.hook = &ast.PropertyHook{Kind: ast.PropertyHookBlock, Stmts: yyDollar[2].list}
 		}
 	case 370:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1848
+//line internal/php/php.y:1809
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 371:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1849
+//line internal/php/php.y:1810
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 372:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1854
+//line internal/php/php.y:1815
 		{
-			yyVAL.node = &ast.StmtProperty{
-				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				Var: &ast.ExprVariable{
-					Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-					Name: &ast.Identifier{
-						Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-						IdentifierTkn: yyDollar[1].token,
-						Value:         yyDollar[1].token.Value,
-					},
-				},
-				Expr: nil,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewProperty(yyDollar[1].token, nil, nil)
 		}
 	case 373:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1869
+//line internal/php/php.y:1817
 		{
-			yyVAL.node = &ast.StmtProperty{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[3].node),
-				Var: &ast.ExprVariable{
-					Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-					Name: &ast.Identifier{
-						Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-						IdentifierTkn: yyDollar[1].token,
-						Value:         yyDollar[1].token.Value,
-					},
-				},
-				EqualTkn: yyDollar[2].token,
-				Expr:     yyDollar[3].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewProperty(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 374:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1887
+//line internal/php/php.y:1821
 		{
-			yyVAL.sep = appendItem(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 375:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1888
+//line internal/php/php.y:1822
 		{
-			yyVAL.sep = singleItem(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 376:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1893
+//line internal/php/php.y:1827
 		{
-			yyVAL.node = &ast.StmtConstant{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[3].node),
-				Name: &ast.Identifier{
-					Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-					IdentifierTkn: yyDollar[1].token,
-					Value:         yyDollar[1].token.Value,
-				},
-				EqualTkn: yyDollar[2].token,
-				Expr:     yyDollar[3].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewConstant(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 377:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:1906
+//line internal/php/php.y:1829
 		{
-			yyVAL.node = &ast.StmtConstant{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[2].token, yyDollar[4].node),
-				Name: &ast.Identifier{
-					Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[2].token),
-					IdentifierTkn: yyDollar[2].token,
-					Value:         yyDollar[2].token.Value,
-				},
-				EqualTkn: yyDollar[3].token,
-				Expr:     yyDollar[4].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewConstant(yyDollar[2].token, yyDollar[3].token, yyDollar[4].node)
 		}
 	case 378:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:1922
+//line internal/php/php.y:1834
 		{
-			yyVAL.node = &ast.StmtConstant{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[3].node),
-				Name: &ast.Identifier{
-					Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-					IdentifierTkn: yyDollar[1].token,
-					Value:         yyDollar[1].token.Value,
-				},
-				EqualTkn: yyDollar[2].token,
-				Expr:     yyDollar[3].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewConstant(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 379:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1938
+//line internal/php/php.y:1839
 		{
-			yyDollar[1].node.(*ast.StmtEcho).Exprs = append(yyDollar[1].node.(*ast.StmtEcho).Exprs, yyDollar[3].node)
-			yyDollar[1].node.(*ast.StmtEcho).SeparatorTkns = append(yyDollar[1].node.(*ast.StmtEcho).SeparatorTkns, yyDollar[2].token)
+			b := yylex.(*Parser).builder
+			e := yyDollar[1].node.(*ast.StmtEcho)
+			e.Exprs = b.AppendVertex(e.Exprs, yyDollar[3].node)
+			e.SeparatorTkns = b.appendSep(e.SeparatorTkns, yyDollar[2].token)
 
-			yyVAL.node = yyDollar[1].node
+			yyVAL.node = e
 		}
 	case 380:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1945
+//line internal/php/php.y:1848
 		{
-			yyVAL.node = &ast.StmtEcho{
-				Exprs: []ast.Vertex{yyDollar[1].node},
-			}
+			b := yylex.(*Parser).builder
+			e := b.arena.echos.get()
+			e.Exprs = b.SingleVertex(yyDollar[1].node)
+			yyVAL.node = e
 		}
 	case 381:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1953
+//line internal/php/php.y:1857
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 382:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:1957
+//line internal/php/php.y:1861
 		{
-			yyVAL.node = &ParserSeparatedList{}
+			yyVAL.sep = nil
 		}
 	case 383:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1958
+//line internal/php/php.y:1862
 		{
-			yyVAL.node = yyDollar[1].node
+			yyVAL.sep = yyDollar[1].sep
 		}
 	case 384:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1962
+//line internal/php/php.y:1866
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 385:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:1963
+//line internal/php/php.y:1867
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 386:
 		yyDollar = yyS[yypt-8 : yypt+1]
-//line internal/php/php.y:1969
+//line internal/php/php.y:1873
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewAnonClass(yyDollar[1].list, yyDollar[2].token, yyDollar[3].sep, yyDollar[4].node, yyDollar[5].node, yyDollar[6].token, yyDollar[7].list, yyDollar[8].token)
+			yyVAL.node = yylex.(*Parser).builder.NewAnonClass(yyDollar[1].list, yyDollar[2].token, yyDollar[3].sep, yyDollar[4].tn, yyDollar[5].sep, yyDollar[6].token, yyDollar[7].list, yyDollar[8].token)
 		}
 	case 387:
 		yyDollar = yyS[yypt-9 : yypt+1]
-//line internal/php/php.y:1972
+//line internal/php/php.y:1876
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewAnonClass(yyDollar[1].list, yyDollar[3].token, yyDollar[4].sep, yyDollar[5].node, yyDollar[6].node, yyDollar[7].token, yyDollar[8].list, yyDollar[9].token)
+			yyVAL.node = yylex.(*Parser).builder.NewAnonClass(yyDollar[1].list, yyDollar[3].token, yyDollar[4].sep, yyDollar[5].tn, yyDollar[6].sep, yyDollar[7].token, yyDollar[8].list, yyDollar[9].token)
 		}
 	case 388:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:1977
+//line internal/php/php.y:1881
 		{
-			if yyDollar[3].sep.open != nil {
-				yyVAL.node = &ast.ExprNew{
-					Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].sep.close),
-					NewTkn:              yyDollar[1].token,
-					Class:               yyDollar[2].node,
-					OpenParenthesisTkn:  yyDollar[3].sep.open,
-					Args:                yyDollar[3].sep.items,
-					SeparatorTkns:       yyDollar[3].sep.seps,
-					EllipsisTkn:         yyDollar[3].sep.extra,
-					CloseParenthesisTkn: yyDollar[3].sep.close,
-				}
-			} else {
-				yyVAL.node = &ast.ExprNew{
-					Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-					NewTkn:   yyDollar[1].token,
-					Class:    yyDollar[2].node,
-				}
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewNew(yyDollar[1].token, yyDollar[2].node, yyDollar[3].sep)
 		}
 	case 389:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:1998
+//line internal/php/php.y:1883
 		{
-			yyVAL.node = &ast.ExprNew{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-				NewTkn:   yyDollar[1].token,
-				Class:    yyDollar[2].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewNew(yyDollar[1].token, yyDollar[2].node, nil)
 		}
 	case 390:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2006
+//line internal/php/php.y:1885
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewMethodCall(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].sep)
 		}
 	case 391:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2008
+//line internal/php/php.y:1887
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewPropertyFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 392:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2010
+//line internal/php/php.y:1889
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNullsafeMethodCall(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].sep)
 		}
 	case 393:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2012
+//line internal/php/php.y:1891
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNullsafePropertyFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 394:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2014
+//line internal/php/php.y:1893
 		{
-			yyVAL.node = &ast.ExprArrayDimFetch{
-				Position:        yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[4].token),
-				Var:             yyDollar[1].node,
-				OpenBracketTkn:  yyDollar[2].token,
-				Dim:             yyDollar[3].node,
-				CloseBracketTkn: yyDollar[4].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArrayDimFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token)
 		}
 	case 395:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2024
+//line internal/php/php.y:1895
 		{
-			yyVAL.node = &ast.ExprClassConstFetch{
-				Position:       yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[3].token),
-				Class:          yyDollar[1].node,
-				DoubleColonTkn: yyDollar[2].token,
-				Const: &ast.Identifier{
-					Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[3].token),
-					IdentifierTkn: yyDollar[3].token,
-					Value:         yyDollar[3].token.Value,
-				},
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewClassConstFetchIdent(yyDollar[1].node, yyDollar[2].token, yyDollar[3].token)
 		}
 	case 396:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2040
+//line internal/php/php.y:1900
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, nil)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, nil)
 		}
 	case 397:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2044
+//line internal/php/php.y:1904
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 398:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2045
+//line internal/php/php.y:1905
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 399:
 		yyDollar = yyS[yypt-7 : yypt+1]
-//line internal/php/php.y:2050
+//line internal/php/php.y:1910
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewMatch(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].node, yyDollar[7].token)
+			yyVAL.node = yylex.(*Parser).builder.NewMatch(yyDollar[1].token, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token, yyDollar[5].token, yyDollar[6].sep, yyDollar[7].token)
 		}
 	case 400:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:2055
+//line internal/php/php.y:1915
 		{
-			yyVAL.node = nil
+			yyVAL.sep = nil
 		}
 	case 401:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2057
+//line internal/php/php.y:1917
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, nil)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, nil)
 		}
 	case 402:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2062
+//line internal/php/php.y:1922
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 403:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2064
+//line internal/php/php.y:1924
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 404:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2069
+//line internal/php/php.y:1929
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewMatchArm(nil, nil, yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.node = yylex.(*Parser).builder.NewMatchArm(nil, nil, yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 405:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2071
+//line internal/php/php.y:1931
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewMatchArm(yyDollar[1].token, yyDollar[2].token, nil, yyDollar[3].token, yyDollar[4].node)
 		}
 	case 406:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:2076
+//line internal/php/php.y:1936
 		{
-			yyVAL.node = &ast.ExprAssign{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[6].node),
-				Var: &ast.ExprList{
-					Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-					ListTkn:         yyDollar[1].token,
-					OpenBracketTkn:  yyDollar[2].token,
-					Items:           yyDollar[3].node.(*ParserSeparatedList).Items,
-					SeparatorTkns:   yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns,
-					CloseBracketTkn: yyDollar[4].token,
-				},
-				EqualTkn: yyDollar[5].token,
-				Expr:     yyDollar[6].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewAssign(&ast.ExprList{
+				Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
+				ListTkn:         yyDollar[1].token,
+				OpenBracketTkn:  yyDollar[2].token,
+				Items:           yyDollar[3].sep.items,
+				SeparatorTkns:   yyDollar[3].sep.seps,
+				CloseBracketTkn: yyDollar[4].token,
+			}, yyDollar[5].token, yyDollar[6].node)
 		}
 	case 407:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:2092
+//line internal/php/php.y:1947
 		{
-			yyVAL.node = &ast.ExprAssign{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[5].node),
-				Var: &ast.ExprList{
-					Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-					OpenBracketTkn:  yyDollar[1].token,
-					Items:           yyDollar[2].node.(*ParserSeparatedList).Items,
-					SeparatorTkns:   yyDollar[2].node.(*ParserSeparatedList).SeparatorTkns,
-					CloseBracketTkn: yyDollar[3].token,
-				},
-				EqualTkn: yyDollar[4].token,
-				Expr:     yyDollar[5].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewAssign(&ast.ExprList{
+				Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
+				OpenBracketTkn:  yyDollar[1].token,
+				Items:           yyDollar[2].sep.items,
+				SeparatorTkns:   yyDollar[2].sep.seps,
+				CloseBracketTkn: yyDollar[3].token,
+			}, yyDollar[4].token, yyDollar[5].node)
 		}
 	case 408:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2107
+//line internal/php/php.y:1957
 		{
-			yyVAL.node = &ast.ExprAssign{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Var:      yyDollar[1].node,
-				EqualTkn: yyDollar[2].token,
-				Expr:     yyDollar[3].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewAssign(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 409:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2116
+//line internal/php/php.y:1959
 		{
 			yyVAL.node = &ast.ExprAssignReference{
 				Position:     yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[4].node),
@@ -5942,7 +5815,7 @@ yydefault:
 		}
 	case 410:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2126
+//line internal/php/php.y:1969
 		{
 			yyVAL.node = &ast.ExprClone{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -5952,7 +5825,7 @@ yydefault:
 		}
 	case 411:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2134
+//line internal/php/php.y:1977
 		{
 			yyVAL.node = &ast.ExprClone{
 				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -5963,7 +5836,7 @@ yydefault:
 		}
 	case 412:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2143
+//line internal/php/php.y:1986
 		{
 			yyVAL.node = &ast.ExprClone{
 				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
@@ -5975,13 +5848,13 @@ yydefault:
 		}
 	case 413:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:2153
+//line internal/php/php.y:1996
 		{
 			// Parenthesized clone argument list (PHP 8.5+): clone-with
 			// and PHP 8.6 partial application. `clone($expr)` without a
 			// comma still parses through T_CLONE expr because yacc
 			// prefers shifting ')' into the bracket expression.
-			args := appendItem(yyDollar[3].sep, yyDollar[4].token, nil)
+			args := yylex.(*Parser).builder.appendDelimited(yyDollar[3].sep, yyDollar[4].token, nil)
 			yyVAL.node = &ast.ExprClone{
 				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[5].token),
 				CloneTkn:            yyDollar[1].token,
@@ -5993,18 +5866,19 @@ yydefault:
 		}
 	case 414:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2169
+//line internal/php/php.y:2012
 		{
-			yyVAL.node = &ast.ExprAssignPlus{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Var:      yyDollar[1].node,
-				EqualTkn: yyDollar[2].token,
-				Expr:     yyDollar[3].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.assignPluses.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			n.Var = yyDollar[1].node
+			n.EqualTkn = yyDollar[2].token
+			n.Expr = yyDollar[3].node
+			yyVAL.node = n
 		}
 	case 415:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2178
+//line internal/php/php.y:2022
 		{
 			yyVAL.node = &ast.ExprAssignMinus{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6015,7 +5889,7 @@ yydefault:
 		}
 	case 416:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2187
+//line internal/php/php.y:2031
 		{
 			yyVAL.node = &ast.ExprAssignMul{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6026,7 +5900,7 @@ yydefault:
 		}
 	case 417:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2196
+//line internal/php/php.y:2040
 		{
 			yyVAL.node = &ast.ExprAssignPow{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6037,7 +5911,7 @@ yydefault:
 		}
 	case 418:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2205
+//line internal/php/php.y:2049
 		{
 			yyVAL.node = &ast.ExprAssignDiv{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6048,18 +5922,19 @@ yydefault:
 		}
 	case 419:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2214
+//line internal/php/php.y:2058
 		{
-			yyVAL.node = &ast.ExprAssignConcat{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Var:      yyDollar[1].node,
-				EqualTkn: yyDollar[2].token,
-				Expr:     yyDollar[3].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.assignConcats.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			n.Var = yyDollar[1].node
+			n.EqualTkn = yyDollar[2].token
+			n.Expr = yyDollar[3].node
+			yyVAL.node = n
 		}
 	case 420:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2223
+//line internal/php/php.y:2068
 		{
 			yyVAL.node = &ast.ExprAssignMod{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6070,7 +5945,7 @@ yydefault:
 		}
 	case 421:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2232
+//line internal/php/php.y:2077
 		{
 			yyVAL.node = &ast.ExprAssignBitwiseAnd{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6081,7 +5956,7 @@ yydefault:
 		}
 	case 422:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2241
+//line internal/php/php.y:2086
 		{
 			yyVAL.node = &ast.ExprAssignBitwiseOr{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6092,7 +5967,7 @@ yydefault:
 		}
 	case 423:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2250
+//line internal/php/php.y:2095
 		{
 			yyVAL.node = &ast.ExprAssignBitwiseXor{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6103,7 +5978,7 @@ yydefault:
 		}
 	case 424:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2259
+//line internal/php/php.y:2104
 		{
 			yyVAL.node = &ast.ExprAssignShiftLeft{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6114,7 +5989,7 @@ yydefault:
 		}
 	case 425:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2268
+//line internal/php/php.y:2113
 		{
 			yyVAL.node = &ast.ExprAssignShiftRight{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6125,28 +6000,30 @@ yydefault:
 		}
 	case 426:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2277
+//line internal/php/php.y:2122
 		{
-			yyVAL.node = &ast.ExprAssignCoalesce{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Var:      yyDollar[1].node,
-				EqualTkn: yyDollar[2].token,
-				Expr:     yyDollar[3].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.assignCoalesces.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			n.Var = yyDollar[1].node
+			n.EqualTkn = yyDollar[2].token
+			n.Expr = yyDollar[3].node
+			yyVAL.node = n
 		}
 	case 427:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2286
+//line internal/php/php.y:2132
 		{
-			yyVAL.node = &ast.ExprPostInc{
-				Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[2].token),
-				Var:      yyDollar[1].node,
-				IncTkn:   yyDollar[2].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.postIncs.get()
+			n.Position = b.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[2].token)
+			n.Var = yyDollar[1].node
+			n.IncTkn = yyDollar[2].token
+			yyVAL.node = n
 		}
 	case 428:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2294
+//line internal/php/php.y:2141
 		{
 			yyVAL.node = &ast.ExprPreInc{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6156,7 +6033,7 @@ yydefault:
 		}
 	case 429:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2302
+//line internal/php/php.y:2149
 		{
 			yyVAL.node = &ast.ExprPostDec{
 				Position: yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[2].token),
@@ -6166,7 +6043,7 @@ yydefault:
 		}
 	case 430:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2310
+//line internal/php/php.y:2157
 		{
 			yyVAL.node = &ast.ExprPreDec{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6176,7 +6053,7 @@ yydefault:
 		}
 	case 431:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2318
+//line internal/php/php.y:2165
 		{
 			yyVAL.node = &ast.ExprBinaryBooleanOr{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6187,7 +6064,7 @@ yydefault:
 		}
 	case 432:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2327
+//line internal/php/php.y:2174
 		{
 			yyVAL.node = &ast.ExprBinaryBooleanAnd{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6198,7 +6075,7 @@ yydefault:
 		}
 	case 433:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2336
+//line internal/php/php.y:2183
 		{
 			yyVAL.node = &ast.ExprBinaryLogicalOr{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6209,7 +6086,7 @@ yydefault:
 		}
 	case 434:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2345
+//line internal/php/php.y:2192
 		{
 			yyVAL.node = &ast.ExprBinaryLogicalAnd{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6220,7 +6097,7 @@ yydefault:
 		}
 	case 435:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2354
+//line internal/php/php.y:2201
 		{
 			yyVAL.node = &ast.ExprBinaryLogicalXor{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6231,7 +6108,7 @@ yydefault:
 		}
 	case 436:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2363
+//line internal/php/php.y:2210
 		{
 			yyVAL.node = &ast.ExprBinaryBitwiseOr{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6242,7 +6119,7 @@ yydefault:
 		}
 	case 437:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2372
+//line internal/php/php.y:2219
 		{
 			yyVAL.node = &ast.ExprBinaryBitwiseAnd{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6253,7 +6130,7 @@ yydefault:
 		}
 	case 438:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2381
+//line internal/php/php.y:2228
 		{
 			yyVAL.node = &ast.ExprBinaryBitwiseAnd{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6264,7 +6141,7 @@ yydefault:
 		}
 	case 439:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2390
+//line internal/php/php.y:2237
 		{
 			yyVAL.node = &ast.ExprBinaryBitwiseXor{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6275,29 +6152,25 @@ yydefault:
 		}
 	case 440:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2399
+//line internal/php/php.y:2246
 		{
-			yyVAL.node = &ast.ExprBinaryConcat{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Left:     yyDollar[1].node,
-				OpTkn:    yyDollar[2].token,
-				Right:    yyDollar[3].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewBinaryConcat(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 441:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2408
+//line internal/php/php.y:2248
 		{
-			yyVAL.node = &ast.ExprBinaryPlus{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Left:     yyDollar[1].node,
-				OpTkn:    yyDollar[2].token,
-				Right:    yyDollar[3].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.binPluses.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			n.Left = yyDollar[1].node
+			n.OpTkn = yyDollar[2].token
+			n.Right = yyDollar[3].node
+			yyVAL.node = n
 		}
 	case 442:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2417
+//line internal/php/php.y:2258
 		{
 			yyVAL.node = &ast.ExprBinaryMinus{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6308,18 +6181,19 @@ yydefault:
 		}
 	case 443:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2426
+//line internal/php/php.y:2267
 		{
-			yyVAL.node = &ast.ExprBinaryMul{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Left:     yyDollar[1].node,
-				OpTkn:    yyDollar[2].token,
-				Right:    yyDollar[3].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.binMuls.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			n.Left = yyDollar[1].node
+			n.OpTkn = yyDollar[2].token
+			n.Right = yyDollar[3].node
+			yyVAL.node = n
 		}
 	case 444:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2435
+//line internal/php/php.y:2277
 		{
 			yyVAL.node = &ast.ExprBinaryPow{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6330,7 +6204,7 @@ yydefault:
 		}
 	case 445:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2444
+//line internal/php/php.y:2286
 		{
 			yyVAL.node = &ast.ExprBinaryDiv{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6341,7 +6215,7 @@ yydefault:
 		}
 	case 446:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2453
+//line internal/php/php.y:2295
 		{
 			yyVAL.node = &ast.ExprBinaryMod{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6352,7 +6226,7 @@ yydefault:
 		}
 	case 447:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2462
+//line internal/php/php.y:2304
 		{
 			yyVAL.node = &ast.ExprBinaryShiftLeft{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6363,7 +6237,7 @@ yydefault:
 		}
 	case 448:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2471
+//line internal/php/php.y:2313
 		{
 			yyVAL.node = &ast.ExprBinaryShiftRight{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6374,7 +6248,7 @@ yydefault:
 		}
 	case 449:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2480
+//line internal/php/php.y:2322
 		{
 			yyVAL.node = &ast.ExprUnaryPlus{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6384,7 +6258,7 @@ yydefault:
 		}
 	case 450:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2488
+//line internal/php/php.y:2330
 		{
 			yyVAL.node = &ast.ExprUnaryMinus{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6394,17 +6268,18 @@ yydefault:
 		}
 	case 451:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2496
+//line internal/php/php.y:2338
 		{
-			yyVAL.node = &ast.ExprBooleanNot{
-				Position:       yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-				ExclamationTkn: yyDollar[1].token,
-				Expr:           yyDollar[2].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.boolNots.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node)
+			n.ExclamationTkn = yyDollar[1].token
+			n.Expr = yyDollar[2].node
+			yyVAL.node = n
 		}
 	case 452:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2504
+//line internal/php/php.y:2347
 		{
 			yyVAL.node = &ast.ExprBitwiseNot{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6414,29 +6289,25 @@ yydefault:
 		}
 	case 453:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2512
+//line internal/php/php.y:2355
 		{
-			yyVAL.node = &ast.ExprBinaryIdentical{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Left:     yyDollar[1].node,
-				OpTkn:    yyDollar[2].token,
-				Right:    yyDollar[3].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewBinaryIdentical(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 454:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2521
+//line internal/php/php.y:2357
 		{
-			yyVAL.node = &ast.ExprBinaryNotIdentical{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Left:     yyDollar[1].node,
-				OpTkn:    yyDollar[2].token,
-				Right:    yyDollar[3].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.binNotIdenticals.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			n.Left = yyDollar[1].node
+			n.OpTkn = yyDollar[2].token
+			n.Right = yyDollar[3].node
+			yyVAL.node = n
 		}
 	case 455:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2530
+//line internal/php/php.y:2367
 		{
 			yyVAL.node = &ast.ExprBinaryEqual{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6447,7 +6318,7 @@ yydefault:
 		}
 	case 456:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2539
+//line internal/php/php.y:2376
 		{
 			yyVAL.node = &ast.ExprBinaryNotEqual{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6458,7 +6329,7 @@ yydefault:
 		}
 	case 457:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2548
+//line internal/php/php.y:2385
 		{
 			yyVAL.node = &ast.ExprBinarySmaller{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6469,7 +6340,7 @@ yydefault:
 		}
 	case 458:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2557
+//line internal/php/php.y:2394
 		{
 			yyVAL.node = &ast.ExprBinarySmallerOrEqual{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6480,7 +6351,7 @@ yydefault:
 		}
 	case 459:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2566
+//line internal/php/php.y:2403
 		{
 			yyVAL.node = &ast.ExprBinaryGreater{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6491,18 +6362,19 @@ yydefault:
 		}
 	case 460:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2575
+//line internal/php/php.y:2412
 		{
-			yyVAL.node = &ast.ExprBinaryGreaterOrEqual{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Left:     yyDollar[1].node,
-				OpTkn:    yyDollar[2].token,
-				Right:    yyDollar[3].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.binGreaterOrEquals.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			n.Left = yyDollar[1].node
+			n.OpTkn = yyDollar[2].token
+			n.Right = yyDollar[3].node
+			yyVAL.node = n
 		}
 	case 461:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2584
+//line internal/php/php.y:2422
 		{
 			yyVAL.node = &ast.ExprBinarySpaceship{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6513,7 +6385,7 @@ yydefault:
 		}
 	case 462:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2593
+//line internal/php/php.y:2431
 		{
 			yyVAL.node = &ast.ExprInstanceOf{
 				Position:      yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6524,66 +6396,64 @@ yydefault:
 		}
 	case 463:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2602
+//line internal/php/php.y:2440
 		{
-			yyVAL.node = &ast.ExprBrackets{
-				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-				OpenParenthesisTkn:  yyDollar[1].token,
-				Expr:                yyDollar[2].node,
-				CloseParenthesisTkn: yyDollar[3].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewBracket(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token)
 		}
 	case 464:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2611
+//line internal/php/php.y:2442
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 465:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2615
+//line internal/php/php.y:2446
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 466:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:2619
+//line internal/php/php.y:2450
 		{
-			yyVAL.node = &ast.ExprTernary{
-				Position:    yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[5].node),
-				Cond:        yyDollar[1].node,
-				QuestionTkn: yyDollar[2].token,
-				IfTrue:      yyDollar[3].node,
-				ColonTkn:    yyDollar[4].token,
-				IfFalse:     yyDollar[5].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.ternaries.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[5].node)
+			n.Cond = yyDollar[1].node
+			n.QuestionTkn = yyDollar[2].token
+			n.IfTrue = yyDollar[3].node
+			n.ColonTkn = yyDollar[4].token
+			n.IfFalse = yyDollar[5].node
+			yyVAL.node = n
 		}
 	case 467:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2630
+//line internal/php/php.y:2462
 		{
-			yyVAL.node = &ast.ExprTernary{
-				Position:    yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[4].node),
-				Cond:        yyDollar[1].node,
-				QuestionTkn: yyDollar[2].token,
-				ColonTkn:    yyDollar[3].token,
-				IfFalse:     yyDollar[4].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.ternaries.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[4].node)
+			n.Cond = yyDollar[1].node
+			n.QuestionTkn = yyDollar[2].token
+			n.ColonTkn = yyDollar[3].token
+			n.IfFalse = yyDollar[4].node
+			yyVAL.node = n
 		}
 	case 468:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2640
+//line internal/php/php.y:2473
 		{
-			yyVAL.node = &ast.ExprBinaryCoalesce{
-				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Left:     yyDollar[1].node,
-				OpTkn:    yyDollar[2].token,
-				Right:    yyDollar[3].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.binCoalesces.get()
+			n.Position = b.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node)
+			n.Left = yyDollar[1].node
+			n.OpTkn = yyDollar[2].token
+			n.Right = yyDollar[3].node
+			yyVAL.node = n
 		}
 	case 469:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2649
+//line internal/php/php.y:2483
 		{
 			yyVAL.node = &ast.ExprBinaryBitwiseOr{
 				Position: yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -6594,13 +6464,13 @@ yydefault:
 		}
 	case 470:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2658
+//line internal/php/php.y:2492
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 471:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2662
+//line internal/php/php.y:2496
 		{
 			yyVAL.node = &ast.ExprCastInt{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6610,27 +6480,29 @@ yydefault:
 		}
 	case 472:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2670
+//line internal/php/php.y:2504
 		{
-			yyVAL.node = &ast.ExprCastDouble{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-				CastTkn:  yyDollar[1].token,
-				Expr:     yyDollar[2].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.castDoubles.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node)
+			n.CastTkn = yyDollar[1].token
+			n.Expr = yyDollar[2].node
+			yyVAL.node = n
 		}
 	case 473:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2678
+//line internal/php/php.y:2513
 		{
-			yyVAL.node = &ast.ExprCastString{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-				CastTkn:  yyDollar[1].token,
-				Expr:     yyDollar[2].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.castStrings.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node)
+			n.CastTkn = yyDollar[1].token
+			n.Expr = yyDollar[2].node
+			yyVAL.node = n
 		}
 	case 474:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2686
+//line internal/php/php.y:2522
 		{
 			yyVAL.node = &ast.ExprCastArray{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6640,7 +6512,7 @@ yydefault:
 		}
 	case 475:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2694
+//line internal/php/php.y:2530
 		{
 			yyVAL.node = &ast.ExprCastObject{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6650,7 +6522,7 @@ yydefault:
 		}
 	case 476:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2702
+//line internal/php/php.y:2538
 		{
 			yyVAL.node = &ast.ExprCastBool{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6660,7 +6532,7 @@ yydefault:
 		}
 	case 477:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2710
+//line internal/php/php.y:2546
 		{
 			yyVAL.node = &ast.ExprCastUnset{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6670,7 +6542,7 @@ yydefault:
 		}
 	case 478:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2718
+//line internal/php/php.y:2554
 		{
 			yyVAL.node = &ast.ExprCastUnset{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6680,12 +6552,12 @@ yydefault:
 		}
 	case 479:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2726
+//line internal/php/php.y:2562
 		{
 			// Before PHP 8.4 exit only accepts `exit`, `exit()` and
 			// `exit(expr)`; the general argument list arrived with
 			// first-class callable support for exit in PHP 8.4.
-			if !yylex.(*Parser).versionAtLeast(8, 4) {
+			if !yylex.(*Parser).versionAtLeast(8, 4) && yyDollar[2].sep != nil {
 				bad := yyDollar[2].sep.extra != nil || len(yyDollar[2].sep.items) > 1 ||
 					(len(yyDollar[2].sep.items) > 0 && len(yyDollar[2].sep.seps) >= len(yyDollar[2].sep.items))
 				if !bad && len(yyDollar[2].sep.items) == 1 {
@@ -6704,7 +6576,7 @@ yydefault:
 				ExitTkn: yyDollar[1].token,
 			}
 
-			if yyDollar[2].sep.open == nil {
+			if yyDollar[2].sep == nil || yyDollar[2].sep.open == nil {
 				exit.Position = yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token)
 			} else {
 				exit.Position = yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[2].sep.close)
@@ -6734,7 +6606,7 @@ yydefault:
 		}
 	case 480:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2778
+//line internal/php/php.y:2614
 		{
 			yyVAL.node = &ast.ExprErrorSuppress{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6744,13 +6616,13 @@ yydefault:
 		}
 	case 481:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2786
+//line internal/php/php.y:2622
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 482:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2790
+//line internal/php/php.y:2626
 		{
 			yyVAL.node = &ast.ExprShellExec{
 				Position:         yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -6761,7 +6633,7 @@ yydefault:
 		}
 	case 483:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2799
+//line internal/php/php.y:2635
 		{
 			yyVAL.node = &ast.ExprPrint{
 				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -6771,60 +6643,64 @@ yydefault:
 		}
 	case 484:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2807
+//line internal/php/php.y:2643
 		{
-			yyVAL.node = &ast.ExprYield{
-				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				YieldTkn: yyDollar[1].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.yields.get()
+			n.Position = b.Pos.NewTokenPosition(yyDollar[1].token)
+			n.YieldTkn = yyDollar[1].token
+			yyVAL.node = n
 		}
 	case 485:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2814
+//line internal/php/php.y:2651
 		{
-			yyVAL.node = &ast.ExprYield{
-				Position: yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-				YieldTkn: yyDollar[1].token,
-				Val:      yyDollar[2].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.yields.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node)
+			n.YieldTkn = yyDollar[1].token
+			n.Val = yyDollar[2].node
+			yyVAL.node = n
 		}
 	case 486:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2822
+//line internal/php/php.y:2660
 		{
-			yyVAL.node = &ast.ExprYield{
-				Position:       yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[4].node),
-				YieldTkn:       yyDollar[1].token,
-				Key:            yyDollar[2].node,
-				DoubleArrowTkn: yyDollar[3].token,
-				Val:            yyDollar[4].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.yields.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[4].node)
+			n.YieldTkn = yyDollar[1].token
+			n.Key = yyDollar[2].node
+			n.DoubleArrowTkn = yyDollar[3].token
+			n.Val = yyDollar[4].node
+			yyVAL.node = n
 		}
 	case 487:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2832
+//line internal/php/php.y:2671
 		{
-			yyVAL.node = &ast.ExprYieldFrom{
-				Position:     yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
-				YieldFromTkn: yyDollar[1].token,
-				Expr:         yyDollar[2].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.yieldFroms.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node)
+			n.YieldFromTkn = yyDollar[1].token
+			n.Expr = yyDollar[2].node
+			yyVAL.node = n
 		}
 	case 488:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2840
+//line internal/php/php.y:2680
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewThrowExpr(yyDollar[1].token, yyDollar[2].node)
 		}
 	case 489:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2844
+//line internal/php/php.y:2684
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 490:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2848
+//line internal/php/php.y:2688
 		{
 			switch n := yyDollar[2].node.(type) {
 			case *ast.ExprClosure:
@@ -6839,13 +6715,13 @@ yydefault:
 		}
 	case 491:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2863
+//line internal/php/php.y:2703
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 492:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2865
+//line internal/php/php.y:2705
 		{
 			switch n := yyDollar[2].node.(type) {
 			case *ast.ExprClosure:
@@ -6860,7 +6736,7 @@ yydefault:
 		}
 	case 493:
 		yyDollar = yyS[yypt-11 : yypt+1]
-//line internal/php/php.y:2881
+//line internal/php/php.y:2721
 		{
 			closure := yyDollar[7].node.(*ast.ExprClosure)
 
@@ -6868,11 +6744,11 @@ yydefault:
 			closure.FunctionTkn = yyDollar[1].token
 			closure.AmpersandTkn = yyDollar[2].token
 			closure.OpenParenthesisTkn = yyDollar[4].token
-			closure.Params = yyDollar[5].sep.items
-			closure.SeparatorTkns = yyDollar[5].sep.seps
+			closure.Params = yyDollar[5].sep.getItems()
+			closure.SeparatorTkns = yyDollar[5].sep.getSeps()
 			closure.CloseParenthesisTkn = yyDollar[6].token
-			closure.ColonTkn = yyDollar[8].node.(*ReturnType).ColonTkn
-			closure.ReturnType = yyDollar[8].node.(*ReturnType).Type
+			closure.ColonTkn = yyDollar[8].tn.getTkn()
+			closure.ReturnType = yyDollar[8].tn.getNode()
 			closure.OpenCurlyBracketTkn = yyDollar[9].token
 			closure.Stmts = yyDollar[10].list
 			closure.CloseCurlyBracketTkn = yyDollar[11].token
@@ -6881,61 +6757,62 @@ yydefault:
 		}
 	case 494:
 		yyDollar = yyS[yypt-9 : yypt+1]
-//line internal/php/php.y:2900
+//line internal/php/php.y:2740
 		{
-			yyVAL.node = &ast.ExprArrowFunction{
-				Position:            yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[9].node),
-				FnTkn:               yyDollar[1].token,
-				AmpersandTkn:        yyDollar[2].token,
-				OpenParenthesisTkn:  yyDollar[3].token,
-				Params:              yyDollar[4].sep.items,
-				SeparatorTkns:       yyDollar[4].sep.seps,
-				CloseParenthesisTkn: yyDollar[5].token,
-				ColonTkn:            yyDollar[6].node.(*ReturnType).ColonTkn,
-				ReturnType:          yyDollar[6].node.(*ReturnType).Type,
-				DoubleArrowTkn:      yyDollar[8].token,
-				Expr:                yyDollar[9].node,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.arrowFuncs.get()
+			n.Position = b.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[9].node)
+			n.FnTkn = yyDollar[1].token
+			n.AmpersandTkn = yyDollar[2].token
+			n.OpenParenthesisTkn = yyDollar[3].token
+			n.Params = yyDollar[4].sep.getItems()
+			n.SeparatorTkns = yyDollar[4].sep.getSeps()
+			n.CloseParenthesisTkn = yyDollar[5].token
+			n.ColonTkn = yyDollar[6].tn.getTkn()
+			n.ReturnType = yyDollar[6].tn.getNode()
+			n.DoubleArrowTkn = yyDollar[8].token
+			n.Expr = yyDollar[9].node
+			yyVAL.node = n
 		}
 	case 496:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:2923
+//line internal/php/php.y:2764
 		{
 			yyVAL.node = &ast.ExprClosure{}
 		}
 	case 497:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2925
+//line internal/php/php.y:2766
 		{
 			yyVAL.node = &ast.ExprClosure{
 				UseTkn:                 yyDollar[1].token,
 				UseOpenParenthesisTkn:  yyDollar[2].token,
-				Uses:                   yyDollar[3].node.(*ParserSeparatedList).Items,
-				UseSeparatorTkns:       yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns,
+				Uses:                   yyDollar[3].sep.items,
+				UseSeparatorTkns:       yyDollar[3].sep.seps,
 				UseCloseParenthesisTkn: yyDollar[4].token,
 			}
 		}
 	case 498:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2937
+//line internal/php/php.y:2778
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, nil)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, nil)
 		}
 	case 499:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:2941
+//line internal/php/php.y:2782
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 500:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2942
+//line internal/php/php.y:2783
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 501:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:2947
+//line internal/php/php.y:2788
 		{
 			yyVAL.node = &ast.ExprClosureUse{
 				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
@@ -6951,7 +6828,7 @@ yydefault:
 		}
 	case 502:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2961
+//line internal/php/php.y:2802
 		{
 			yyVAL.node = &ast.ExprClosureUse{
 				Position:     yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[2].token),
@@ -6968,107 +6845,73 @@ yydefault:
 		}
 	case 503:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:2979
+//line internal/php/php.y:2820
 		{
-			yyVAL.node = &ast.ExprFunctionCall{
-				Position:            yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[2].sep.close),
-				Function:            yyDollar[1].node,
-				OpenParenthesisTkn:  yyDollar[2].sep.open,
-				Args:                yyDollar[2].sep.items,
-				SeparatorTkns:       yyDollar[2].sep.seps,
-				EllipsisTkn:         yyDollar[2].sep.extra,
-				CloseParenthesisTkn: yyDollar[2].sep.close,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewFunctionCall(yyDollar[1].node, yyDollar[2].sep)
 		}
 	case 504:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:2991
+//line internal/php/php.y:2822
 		{
-			staticCall := &ast.ExprStaticCall{
-				Position:            yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[4].sep.close),
-				Class:               yyDollar[1].node,
-				DoubleColonTkn:      yyDollar[2].token,
-				Call:                yyDollar[3].node,
-				OpenParenthesisTkn:  yyDollar[4].sep.open,
-				Args:                yyDollar[4].sep.items,
-				SeparatorTkns:       yyDollar[4].sep.seps,
-				EllipsisTkn:         yyDollar[4].sep.extra,
-				CloseParenthesisTkn: yyDollar[4].sep.close,
-			}
-
-			if brackets, ok := yyDollar[3].node.(*ParserBrackets); ok {
-				staticCall.OpenCurlyBracketTkn = brackets.OpenBracketTkn
-				staticCall.Call = brackets.Child
-				staticCall.CloseCurlyBracketTkn = brackets.CloseBracketTkn
-			}
-
-			yyVAL.node = staticCall
+			yyVAL.node = yylex.(*Parser).builder.NewStaticCall(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].sep)
 		}
 	case 505:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3013
+//line internal/php/php.y:2824
 		{
-			yyVAL.node = &ast.ExprFunctionCall{
-				Position:            yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[2].sep.close),
-				Function:            yyDollar[1].node,
-				OpenParenthesisTkn:  yyDollar[2].sep.open,
-				Args:                yyDollar[2].sep.items,
-				SeparatorTkns:       yyDollar[2].sep.seps,
-				EllipsisTkn:         yyDollar[2].sep.extra,
-				CloseParenthesisTkn: yyDollar[2].sep.close,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewFunctionCall(yyDollar[1].node, yyDollar[2].sep)
 		}
 	case 506:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3027
+//line internal/php/php.y:2828
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 507:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3028
+//line internal/php/php.y:2829
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 508:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3032
+//line internal/php/php.y:2833
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 509:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3033
+//line internal/php/php.y:2834
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 510:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3037
+//line internal/php/php.y:2838
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 511:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3038
+//line internal/php/php.y:2839
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 512:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3039
+//line internal/php/php.y:2840
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewBracket(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token)
 		}
 	case 513:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:3044
+//line internal/php/php.y:2845
 		{
 			yyVAL.list = []ast.Vertex{}
 		}
 	case 514:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3048
+//line internal/php/php.y:2849
 		{
 			yyVAL.list = []ast.Vertex{
 				&ast.ScalarEncapsedStringPart{
@@ -7080,60 +6923,43 @@ yydefault:
 		}
 	case 515:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3058
+//line internal/php/php.y:2859
 		{
 			yyVAL.list = yyDollar[1].list
 		}
 	case 516:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:3064
+//line internal/php/php.y:2865
 		{
-			yyVAL.sep = delimited{}
+			yyVAL.sep = nil
 		}
 	case 517:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3065
+//line internal/php/php.y:2866
 		{
 			yyVAL.sep = yyDollar[1].sep
 		}
 	case 518:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3070
+//line internal/php/php.y:2871
 		{
-			yyVAL.node = &ast.ExprArray{
-				Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-				ArrayTkn:        yyDollar[1].token,
-				OpenBracketTkn:  yyDollar[2].token,
-				Items:           yyDollar[3].node.(*ParserSeparatedList).Items,
-				SeparatorTkns:   yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns,
-				CloseBracketTkn: yyDollar[4].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArray(yyDollar[1].token, yyDollar[2].token, yyDollar[3].sep, yyDollar[4].token)
 		}
 	case 519:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3081
+//line internal/php/php.y:2873
 		{
-			yyVAL.node = &ast.ExprArray{
-				Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
-				OpenBracketTkn:  yyDollar[1].token,
-				Items:           yyDollar[2].node.(*ParserSeparatedList).Items,
-				SeparatorTkns:   yyDollar[2].node.(*ParserSeparatedList).SeparatorTkns,
-				CloseBracketTkn: yyDollar[3].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArray(nil, yyDollar[1].token, yyDollar[2].sep, yyDollar[3].token)
 		}
 	case 520:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3091
+//line internal/php/php.y:2875
 		{
-			yyVAL.node = &ast.ScalarString{
-				Position:  yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				StringTkn: yyDollar[1].token,
-				Value:     yyDollar[1].token.Value,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewScalarString(yyDollar[1].token)
 		}
 	case 521:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3099
+//line internal/php/php.y:2877
 		{
 			yyVAL.node = &ast.ScalarEncapsed{
 				Position:      yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -7144,27 +6970,19 @@ yydefault:
 		}
 	case 522:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3111
+//line internal/php/php.y:2889
 		{
-			yyVAL.node = &ast.ScalarLnumber{
-				Position:  yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				NumberTkn: yyDollar[1].token,
-				Value:     yyDollar[1].token.Value,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewScalarLnumber(yyDollar[1].token)
 		}
 	case 523:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3119
+//line internal/php/php.y:2891
 		{
-			yyVAL.node = &ast.ScalarDnumber{
-				Position:  yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				NumberTkn: yyDollar[1].token,
-				Value:     yyDollar[1].token.Value,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewScalarDnumber(yyDollar[1].token)
 		}
 	case 524:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3127
+//line internal/php/php.y:2893
 		{
 			yyVAL.node = &ast.ScalarHeredoc{
 				Position:       yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -7181,7 +6999,7 @@ yydefault:
 		}
 	case 525:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3142
+//line internal/php/php.y:2908
 		{
 			yyVAL.node = &ast.ScalarHeredoc{
 				Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[2].token),
@@ -7191,7 +7009,7 @@ yydefault:
 		}
 	case 526:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3150
+//line internal/php/php.y:2916
 		{
 			yyVAL.node = &ast.ScalarHeredoc{
 				Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -7202,40 +7020,31 @@ yydefault:
 		}
 	case 527:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3158
+//line internal/php/php.y:2924
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 528:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3159
+//line internal/php/php.y:2925
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 529:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3160
+//line internal/php/php.y:2926
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 530:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3165
+//line internal/php/php.y:2931
 		{
-			yyVAL.node = &ast.ExprClassConstFetch{
-				Position:       yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[3].token),
-				Class:          yyDollar[1].node,
-				DoubleColonTkn: yyDollar[2].token,
-				Const: &ast.Identifier{
-					Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[3].token),
-					IdentifierTkn: yyDollar[3].token,
-					Value:         yyDollar[3].token.Value,
-				},
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewClassConstFetchIdent(yyDollar[1].node, yyDollar[2].token, yyDollar[3].token)
 		}
 	case 531:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:3178
+//line internal/php/php.y:2933
 		{
 			yyVAL.node = &ast.ExprClassConstFetch{
 				Position:       yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[5].token),
@@ -7246,157 +7055,151 @@ yydefault:
 		}
 	case 532:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3189
+//line internal/php/php.y:2944
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewConstFetch(yyDollar[1].node)
 		}
 	case 533:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3190
+//line internal/php/php.y:2945
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewScalarMagicConstant(yyDollar[1].token)
 		}
 	case 534:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3191
+//line internal/php/php.y:2946
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewScalarMagicConstant(yyDollar[1].token)
 		}
 	case 535:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3192
+//line internal/php/php.y:2947
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewScalarMagicConstant(yyDollar[1].token)
 		}
 	case 536:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3193
+//line internal/php/php.y:2948
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewScalarMagicConstant(yyDollar[1].token)
 		}
 	case 537:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3194
+//line internal/php/php.y:2949
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewScalarMagicConstant(yyDollar[1].token)
 		}
 	case 538:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3195
+//line internal/php/php.y:2950
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewScalarMagicConstant(yyDollar[1].token)
 		}
 	case 539:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3196
+//line internal/php/php.y:2951
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewScalarMagicConstant(yyDollar[1].token)
 		}
 	case 540:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3197
+//line internal/php/php.y:2952
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewScalarMagicConstant(yyDollar[1].token)
 		}
 	case 541:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3201
+//line internal/php/php.y:2956
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 542:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3202
+//line internal/php/php.y:2957
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 543:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:3206
+//line internal/php/php.y:2961
 		{
 			yyVAL.node = nil
 		}
 	case 544:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3207
+//line internal/php/php.y:2962
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 545:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3211
+//line internal/php/php.y:2966
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 546:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3212
+//line internal/php/php.y:2967
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewBracket(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token)
 		}
 	case 547:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3213
+//line internal/php/php.y:2968
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 548:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3214
+//line internal/php/php.y:2969
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 549:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3218
+//line internal/php/php.y:2973
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 550:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3219
+//line internal/php/php.y:2974
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 551:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3223
+//line internal/php/php.y:2978
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 552:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3224
+//line internal/php/php.y:2979
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewBracket(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token)
 		}
 	case 553:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3225
+//line internal/php/php.y:2980
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 554:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3230
+//line internal/php/php.y:2985
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 555:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3232
+//line internal/php/php.y:2987
 		{
-			yyVAL.node = &ast.ExprArrayDimFetch{
-				Position:        yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[4].token),
-				Var:             yyDollar[1].node,
-				OpenBracketTkn:  yyDollar[2].token,
-				Dim:             yyDollar[3].node,
-				CloseBracketTkn: yyDollar[4].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArrayDimFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token)
 		}
 	case 556:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3242
+//line internal/php/php.y:2989
 		{
 			// `{expr}` offsets were removed in PHP 8.0; the unified grammar
 			// accepts them for PHP 7 profiles.
@@ -7404,72 +7207,59 @@ yydefault:
 				yylex.(*Parser).Error("Array and string offset access syntax with curly braces is no longer supported")
 			}
 
-			yyVAL.node = &ast.ExprArrayDimFetch{
-				Position:        yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[4].token),
-				Var:             yyDollar[1].node,
-				OpenBracketTkn:  yyDollar[2].token,
-				Dim:             yyDollar[3].node,
-				CloseBracketTkn: yyDollar[4].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArrayDimFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token)
 		}
 	case 557:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3258
+//line internal/php/php.y:2999
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewMethodCall(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].sep)
 		}
 	case 558:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3260
+//line internal/php/php.y:3001
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNullsafeMethodCall(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].sep)
 		}
 	case 559:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3262
+//line internal/php/php.y:3003
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 560:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3267
+//line internal/php/php.y:3008
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 561:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3269
+//line internal/php/php.y:3010
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 562:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3271
+//line internal/php/php.y:3012
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewPropertyFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 563:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3273
+//line internal/php/php.y:3014
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNullsafePropertyFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 564:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3278
+//line internal/php/php.y:3019
 		{
-			yyVAL.node = &ast.ExprVariable{
-				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-				Name: &ast.Identifier{
-					Position:      yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
-					IdentifierTkn: yyDollar[1].token,
-					Value:         yyDollar[1].token.Value,
-				},
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewSimpleVariable(yyDollar[1].token)
 		}
 	case 565:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3289
+//line internal/php/php.y:3021
 		{
 			yyVAL.node = &ast.ExprVariable{
 				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
@@ -7481,7 +7271,7 @@ yydefault:
 		}
 	case 566:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3299
+//line internal/php/php.y:3031
 		{
 			yyVAL.node = &ast.ExprVariable{
 				Position:  yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -7491,7 +7281,7 @@ yydefault:
 		}
 	case 567:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3310
+//line internal/php/php.y:3042
 		{
 			yyVAL.node = &ast.ExprStaticPropertyFetch{
 				Position:       yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -7502,25 +7292,19 @@ yydefault:
 		}
 	case 568:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3322
+//line internal/php/php.y:3054
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 569:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3326
+//line internal/php/php.y:3058
 		{
-			yyVAL.node = &ast.ExprArrayDimFetch{
-				Position:        yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[4].token),
-				Var:             yyDollar[1].node,
-				OpenBracketTkn:  yyDollar[2].token,
-				Dim:             yyDollar[3].node,
-				CloseBracketTkn: yyDollar[4].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArrayDimFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token)
 		}
 	case 570:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3336
+//line internal/php/php.y:3060
 		{
 			// `{expr}` offsets were removed in PHP 8.0; the unified grammar
 			// accepts them for PHP 7 profiles.
@@ -7528,29 +7312,23 @@ yydefault:
 				yylex.(*Parser).Error("Array and string offset access syntax with curly braces is no longer supported")
 			}
 
-			yyVAL.node = &ast.ExprArrayDimFetch{
-				Position:        yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[4].token),
-				Var:             yyDollar[1].node,
-				OpenBracketTkn:  yyDollar[2].token,
-				Dim:             yyDollar[3].node,
-				CloseBracketTkn: yyDollar[4].token,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArrayDimFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node, yyDollar[4].token)
 		}
 	case 571:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3352
+//line internal/php/php.y:3070
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewPropertyFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 572:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3356
+//line internal/php/php.y:3074
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNullsafePropertyFetch(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 573:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3360
+//line internal/php/php.y:3078
 		{
 			yyVAL.node = &ast.ExprStaticPropertyFetch{
 				Position:       yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -7561,7 +7339,7 @@ yydefault:
 		}
 	case 574:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3369
+//line internal/php/php.y:3087
 		{
 			yyVAL.node = &ast.ExprStaticPropertyFetch{
 				Position:       yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
@@ -7572,100 +7350,92 @@ yydefault:
 		}
 	case 575:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3380
+//line internal/php/php.y:3098
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 576:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3381
+//line internal/php/php.y:3099
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewBracket(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token)
 		}
 	case 577:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3382
+//line internal/php/php.y:3100
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 578:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3386
+//line internal/php/php.y:3104
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewIdentifier(yyDollar[1].token)
 		}
 	case 579:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3387
+//line internal/php/php.y:3105
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewBracket(yyDollar[1].token, yyDollar[2].node, yyDollar[3].token)
 		}
 	case 580:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3388
+//line internal/php/php.y:3106
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 581:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3393
+//line internal/php/php.y:3111
 		{
-			pairList := yyDollar[1].node.(*ParserSeparatedList)
-			fistPair := pairList.Items[0].(*ast.ExprArrayItem)
+			pairList := yyDollar[1].sep
+			firstPair := pairList.items[0].(*ast.ExprArrayItem)
 
-			if fistPair.Key == nil && fistPair.Val == nil && len(pairList.Items) == 1 {
-				pairList.Items = nil
+			if firstPair.Key == nil && firstPair.Val == nil && len(pairList.items) == 1 {
+				pairList.items = nil
 			}
 
-			yyVAL.node = yyDollar[1].node
+			yyVAL.sep = pairList
 		}
 	case 582:
 		yyDollar = yyS[yypt-0 : yypt+1]
-//line internal/php/php.y:3406
+//line internal/php/php.y:3124
 		{
-			yyVAL.node = &ast.ExprArrayItem{}
+			yyVAL.node = yylex.(*Parser).builder.NewEmptyArrayItem()
 		}
 	case 583:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3407
+//line internal/php/php.y:3125
 		{
 			yyVAL.node = yyDollar[1].node
 		}
 	case 584:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3412
+//line internal/php/php.y:3130
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 585:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3414
+//line internal/php/php.y:3132
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 586:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3419
+//line internal/php/php.y:3137
 		{
-			yyVAL.node = &ast.ExprArrayItem{
-				Position:       yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[3].node),
-				Key:            yyDollar[1].node,
-				DoubleArrowTkn: yyDollar[2].token,
-				Val:            yyDollar[3].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArrayItemKeyVal(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 587:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3428
+//line internal/php/php.y:3139
 		{
-			yyVAL.node = &ast.ExprArrayItem{
-				Position: yylex.(*Parser).builder.Pos.NewNodePosition(yyDollar[1].node),
-				Val:      yyDollar[1].node,
-			}
+			yyVAL.node = yylex.(*Parser).builder.NewArrayItemVal(yyDollar[1].node)
 		}
 	case 588:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3435
+//line internal/php/php.y:3141
 		{
 			yyVAL.node = &ast.ExprArrayItem{
 				Position:       yylex.(*Parser).builder.Pos.NewNodesPosition(yyDollar[1].node, yyDollar[4].node),
@@ -7677,7 +7447,7 @@ yydefault:
 		}
 	case 589:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3445
+//line internal/php/php.y:3151
 		{
 			yyVAL.node = &ast.ExprArrayItem{
 				Position:     yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -7687,7 +7457,7 @@ yydefault:
 		}
 	case 590:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3453
+//line internal/php/php.y:3159
 		{
 			yyVAL.node = &ast.ExprArrayItem{
 				Position:    yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -7697,7 +7467,7 @@ yydefault:
 		}
 	case 591:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:3461
+//line internal/php/php.y:3167
 		{
 			yyVAL.node = &ast.ExprArrayItem{
 				Position:       yylex.(*Parser).builder.Pos.NewNodeTokenPosition(yyDollar[1].node, yyDollar[6].token),
@@ -7707,15 +7477,15 @@ yydefault:
 					Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[3].token, yyDollar[6].token),
 					ListTkn:         yyDollar[3].token,
 					OpenBracketTkn:  yyDollar[4].token,
-					Items:           yyDollar[5].node.(*ParserSeparatedList).Items,
-					SeparatorTkns:   yyDollar[5].node.(*ParserSeparatedList).SeparatorTkns,
+					Items:           yyDollar[5].sep.items,
+					SeparatorTkns:   yyDollar[5].sep.seps,
 					CloseBracketTkn: yyDollar[6].token,
 				},
 			}
 		}
 	case 592:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3477
+//line internal/php/php.y:3183
 		{
 			yyVAL.node = &ast.ExprArrayItem{
 				Position: yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
@@ -7723,21 +7493,21 @@ yydefault:
 					Position:        yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
 					ListTkn:         yyDollar[1].token,
 					OpenBracketTkn:  yyDollar[2].token,
-					Items:           yyDollar[3].node.(*ParserSeparatedList).Items,
-					SeparatorTkns:   yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns,
+					Items:           yyDollar[3].sep.items,
+					SeparatorTkns:   yyDollar[3].sep.seps,
 					CloseBracketTkn: yyDollar[4].token,
 				},
 			}
 		}
 	case 593:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3494
+//line internal/php/php.y:3200
 		{
 			yyVAL.list = append(yyDollar[1].list, yyDollar[2].node)
 		}
 	case 594:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3498
+//line internal/php/php.y:3204
 		{
 			yyVAL.list = append(
 				yyDollar[1].list,
@@ -7750,13 +7520,13 @@ yydefault:
 		}
 	case 595:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3509
+//line internal/php/php.y:3215
 		{
 			yyVAL.list = []ast.Vertex{yyDollar[1].node}
 		}
 	case 596:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3513
+//line internal/php/php.y:3219
 		{
 			yyVAL.list = []ast.Vertex{
 				&ast.ScalarEncapsedStringPart{
@@ -7769,7 +7539,7 @@ yydefault:
 		}
 	case 597:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3527
+//line internal/php/php.y:3233
 		{
 			yyVAL.node = &ast.ExprVariable{
 				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
@@ -7782,7 +7552,7 @@ yydefault:
 		}
 	case 598:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3538
+//line internal/php/php.y:3244
 		{
 			yyVAL.node = &ast.ExprArrayDimFetch{
 				Position: yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
@@ -7801,19 +7571,19 @@ yydefault:
 		}
 	case 599:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3555
+//line internal/php/php.y:3261
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewPropertyFetchFromTokens(yyDollar[1].token, yyDollar[2].token, yyDollar[3].token)
 		}
 	case 600:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3559
+//line internal/php/php.y:3265
 		{
 			yyVAL.node = yylex.(*Parser).builder.NewNullsafePropertyFetchFromTokens(yyDollar[1].token, yyDollar[2].token, yyDollar[3].token)
 		}
 	case 601:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3563
+//line internal/php/php.y:3269
 		{
 			yyVAL.node = &ast.ScalarEncapsedStringVar{
 				Position:                  yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -7824,7 +7594,7 @@ yydefault:
 		}
 	case 602:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3572
+//line internal/php/php.y:3278
 		{
 			yyVAL.node = &ast.ScalarEncapsedStringVar{
 				Position:                  yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -7839,7 +7609,7 @@ yydefault:
 		}
 	case 603:
 		yyDollar = yyS[yypt-6 : yypt+1]
-//line internal/php/php.y:3585
+//line internal/php/php.y:3291
 		{
 			yyVAL.node = &ast.ScalarEncapsedStringVar{
 				Position:                  yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -7857,7 +7627,7 @@ yydefault:
 		}
 	case 604:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3601
+//line internal/php/php.y:3307
 		{
 			yyVAL.node = &ast.ScalarEncapsedStringBrackets{
 				Position:             yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[3].token),
@@ -7868,7 +7638,7 @@ yydefault:
 		}
 	case 605:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3613
+//line internal/php/php.y:3319
 		{
 			yyVAL.node = &ast.ScalarString{
 				Position:  yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
@@ -7878,7 +7648,7 @@ yydefault:
 		}
 	case 606:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3621
+//line internal/php/php.y:3327
 		{
 			// TODO: add option to handle 64 bit integer
 			if _, err := strconv.Atoi(string(yyDollar[1].token.Value)); err == nil {
@@ -7897,7 +7667,7 @@ yydefault:
 		}
 	case 607:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3638
+//line internal/php/php.y:3344
 		{
 			_, err := strconv.Atoi(string(yyDollar[2].token.Value))
 			isInt := err == nil
@@ -7923,7 +7693,7 @@ yydefault:
 		}
 	case 608:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3662
+//line internal/php/php.y:3368
 		{
 			yyVAL.node = &ast.ExprVariable{
 				Position: yylex.(*Parser).builder.Pos.NewTokenPosition(yyDollar[1].token),
@@ -7936,36 +7706,35 @@ yydefault:
 		}
 	case 609:
 		yyDollar = yyS[yypt-5 : yypt+1]
-//line internal/php/php.y:3676
+//line internal/php/php.y:3382
 		{
-			if yyDollar[4].token != nil {
-				yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns = append(yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns, yyDollar[4].token)
-			}
+			vars := yylex.(*Parser).builder.appendDelimited(yyDollar[3].sep, yyDollar[4].token, nil)
 
 			yyVAL.node = &ast.ExprIsset{
 				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[5].token),
 				IssetTkn:            yyDollar[1].token,
 				OpenParenthesisTkn:  yyDollar[2].token,
-				Vars:                yyDollar[3].node.(*ParserSeparatedList).Items,
-				SeparatorTkns:       yyDollar[3].node.(*ParserSeparatedList).SeparatorTkns,
+				Vars:                vars.items,
+				SeparatorTkns:       vars.seps,
 				CloseParenthesisTkn: yyDollar[5].token,
 			}
 		}
 	case 610:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3691
+//line internal/php/php.y:3395
 		{
-			yyVAL.node = &ast.ExprEmpty{
-				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
-				EmptyTkn:            yyDollar[1].token,
-				OpenParenthesisTkn:  yyDollar[2].token,
-				Expr:                yyDollar[3].node,
-				CloseParenthesisTkn: yyDollar[4].token,
-			}
+			b := yylex.(*Parser).builder
+			n := b.arena.empties.get()
+			n.Position = b.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token)
+			n.EmptyTkn = yyDollar[1].token
+			n.OpenParenthesisTkn = yyDollar[2].token
+			n.Expr = yyDollar[3].node
+			n.CloseParenthesisTkn = yyDollar[4].token
+			yyVAL.node = n
 		}
 	case 611:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3701
+//line internal/php/php.y:3406
 		{
 			yyVAL.node = &ast.ExprInclude{
 				Position:   yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -7975,7 +7744,7 @@ yydefault:
 		}
 	case 612:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3709
+//line internal/php/php.y:3414
 		{
 			yyVAL.node = &ast.ExprIncludeOnce{
 				Position:       yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -7985,7 +7754,7 @@ yydefault:
 		}
 	case 613:
 		yyDollar = yyS[yypt-4 : yypt+1]
-//line internal/php/php.y:3717
+//line internal/php/php.y:3422
 		{
 			yyVAL.node = &ast.ExprEval{
 				Position:            yylex.(*Parser).builder.Pos.NewTokensPosition(yyDollar[1].token, yyDollar[4].token),
@@ -7997,7 +7766,7 @@ yydefault:
 		}
 	case 614:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3727
+//line internal/php/php.y:3432
 		{
 			yyVAL.node = &ast.ExprRequire{
 				Position:   yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -8007,7 +7776,7 @@ yydefault:
 		}
 	case 615:
 		yyDollar = yyS[yypt-2 : yypt+1]
-//line internal/php/php.y:3735
+//line internal/php/php.y:3440
 		{
 			yyVAL.node = &ast.ExprRequireOnce{
 				Position:       yylex.(*Parser).builder.Pos.NewTokenNodePosition(yyDollar[1].token, yyDollar[2].node),
@@ -8017,19 +7786,19 @@ yydefault:
 		}
 	case 616:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3745
+//line internal/php/php.y:3450
 		{
-			yyVAL.node = yylex.(*Parser).builder.NewSeparatedList(yyDollar[1].node)
+			yyVAL.sep = yylex.(*Parser).builder.singleDelimited(yyDollar[1].node)
 		}
 	case 617:
 		yyDollar = yyS[yypt-3 : yypt+1]
-//line internal/php/php.y:3746
+//line internal/php/php.y:3451
 		{
-			yyVAL.node = yylex.(*Parser).builder.AppendToSeparatedList(yyDollar[1].node, yyDollar[2].token, yyDollar[3].node)
+			yyVAL.sep = yylex.(*Parser).builder.appendDelimited(yyDollar[1].sep, yyDollar[2].token, yyDollar[3].node)
 		}
 	case 618:
 		yyDollar = yyS[yypt-1 : yypt+1]
-//line internal/php/php.y:3750
+//line internal/php/php.y:3455
 		{
 			yyVAL.node = yyDollar[1].node
 		}
