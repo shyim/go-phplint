@@ -15,31 +15,35 @@ type NotifyLeave interface {
 }
 
 type Traverser struct {
-	v ast.Visitor
+	v     ast.Visitor
+	enter CheckEntrance
+	leave NotifyLeave
 }
 
 func NewTraverser(v ast.Visitor) *Traverser {
-	return &Traverser{
+	t := &Traverser{
 		v: v,
+	}
+	if e, ok := v.(CheckEntrance); ok {
+		t.enter = e
+	}
+	if l, ok := v.(NotifyLeave); ok {
+		t.leave = l
+	}
+	return t
+}
+
+// NewNodeTraverser returns a Traverser that invokes enter/leave callbacks
+// without calling per-node methods on an ast.Visitor.
+func NewNodeTraverser(enter CheckEntrance, leave NotifyLeave) *Traverser {
+	return &Traverser{
+		enter: enter,
+		leave: leave,
 	}
 }
 
 func (t *Traverser) Traverse(n ast.Vertex) {
 	if n != nil {
 		n.Accept(t)
-	}
-}
-
-func (t *Traverser) checkEntrance(n ast.Vertex) bool {
-	if ssv, ok := t.v.(CheckEntrance); ok {
-		return ssv.EnterNode(n)
-	}
-
-	return true
-}
-
-func (t *Traverser) leave(n ast.Vertex) {
-	if ssv, ok := t.v.(NotifyLeave); ok {
-		ssv.LeaveNode(n)
 	}
 }

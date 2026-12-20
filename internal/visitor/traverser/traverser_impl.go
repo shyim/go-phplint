@@ -5,2427 +5,3091 @@ package traverser
 import "github.com/shyim/go-phplint/internal/ast"
 
 func (t *Traverser) Root(n *ast.Root) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.Root(n)
+	}
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) Nullable(n *ast.Nullable) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.Nullable(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) Union(n *ast.Union) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.Union(n)
+	}
 
-    for _, nn := range n.Types {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Types {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) Intersection(n *ast.Intersection) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.Intersection(n)
+	}
 
-    for _, nn := range n.Types {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Types {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) Parameter(n *ast.Parameter) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.Parameter(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.DefaultValue)
+	t.Traverse(n.DefaultValue)
 
-    for _, nn := range n.Modifiers {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Modifiers {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Type)
+	t.Traverse(n.Type)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) Identifier(n *ast.Identifier) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.Identifier(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) Argument(n *ast.Argument) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.Argument(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) Attribute(n *ast.Attribute) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.Attribute(n)
+	}
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) AttributeGroup(n *ast.AttributeGroup) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.AttributeGroup(n)
+	}
 
-    for _, nn := range n.Attrs {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Attrs {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarDnumber(n *ast.ScalarDnumber) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarDnumber(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarEncapsed(n *ast.ScalarEncapsed) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarEncapsed(n)
+	}
 
-    for _, nn := range n.Parts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Parts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarEncapsedStringPart(n *ast.ScalarEncapsedStringPart) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarEncapsedStringPart(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarEncapsedStringVar(n *ast.ScalarEncapsedStringVar) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarEncapsedStringVar(n)
+	}
 
-    t.Traverse(n.Dim)
+	t.Traverse(n.Dim)
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarEncapsedStringBrackets(n *ast.ScalarEncapsedStringBrackets) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarEncapsedStringBrackets(n)
+	}
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarHeredoc(n *ast.ScalarHeredoc) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarHeredoc(n)
+	}
 
-    for _, nn := range n.Parts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Parts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarLnumber(n *ast.ScalarLnumber) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarLnumber(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarMagicConstant(n *ast.ScalarMagicConstant) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarMagicConstant(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ScalarString(n *ast.ScalarString) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ScalarString(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtBreak(n *ast.StmtBreak) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtBreak(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtCase(n *ast.StmtCase) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtCase(n)
+	}
 
-    t.Traverse(n.Cond)
+	t.Traverse(n.Cond)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtCatch(n *ast.StmtCatch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtCatch(n)
+	}
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Types {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Types {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtEnum(n *ast.StmtEnum) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtEnum(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Implements {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Implements {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Type)
+	t.Traverse(n.Type)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) EnumCase(n *ast.EnumCase) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.EnumCase(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtClass(n *ast.StmtClass) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtClass(n)
+	}
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Extends)
+	t.Traverse(n.Extends)
 
-    for _, nn := range n.Implements {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Implements {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Modifiers {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Modifiers {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtClassConstList(n *ast.StmtClassConstList) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtClassConstList(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Consts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Consts {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Modifiers {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Modifiers {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtClassMethod(n *ast.StmtClassMethod) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtClassMethod(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Modifiers {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Modifiers {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    for _, nn := range n.Params {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Params {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.ReturnType)
+	t.Traverse(n.ReturnType)
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtConstList(n *ast.StmtConstList) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtConstList(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Consts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Consts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtConstant(n *ast.StmtConstant) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtConstant(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtContinue(n *ast.StmtContinue) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtContinue(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtDeclare(n *ast.StmtDeclare) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtDeclare(n)
+	}
 
-    for _, nn := range n.Consts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Consts {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtDefault(n *ast.StmtDefault) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtDefault(n)
+	}
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtDo(n *ast.StmtDo) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtDo(n)
+	}
 
-    t.Traverse(n.Cond)
+	t.Traverse(n.Cond)
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtEcho(n *ast.StmtEcho) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtEcho(n)
+	}
 
-    for _, nn := range n.Exprs {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Exprs {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtElse(n *ast.StmtElse) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtElse(n)
+	}
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtElseIf(n *ast.StmtElseIf) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtElseIf(n)
+	}
 
-    t.Traverse(n.Cond)
+	t.Traverse(n.Cond)
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtExpression(n *ast.StmtExpression) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtExpression(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtFinally(n *ast.StmtFinally) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtFinally(n)
+	}
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtFor(n *ast.StmtFor) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtFor(n)
+	}
 
-    for _, nn := range n.Cond {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Cond {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Init {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Init {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Loop {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Loop {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtForeach(n *ast.StmtForeach) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtForeach(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Key)
+	t.Traverse(n.Key)
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtFunction(n *ast.StmtFunction) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtFunction(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    for _, nn := range n.Params {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Params {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.ReturnType)
+	t.Traverse(n.ReturnType)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtGlobal(n *ast.StmtGlobal) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtGlobal(n)
+	}
 
-    for _, nn := range n.Vars {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Vars {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtGoto(n *ast.StmtGoto) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtGoto(n)
+	}
 
-    t.Traverse(n.Label)
+	t.Traverse(n.Label)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtHaltCompiler(n *ast.StmtHaltCompiler) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtHaltCompiler(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtIf(n *ast.StmtIf) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtIf(n)
+	}
 
-    t.Traverse(n.Cond)
+	t.Traverse(n.Cond)
 
-    t.Traverse(n.Else)
+	t.Traverse(n.Else)
 
-    for _, nn := range n.ElseIf {
-        nn.Accept(t)
-    }
+	for _, nn := range n.ElseIf {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtInlineHtml(n *ast.StmtInlineHtml) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtInlineHtml(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtInterface(n *ast.StmtInterface) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtInterface(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Extends {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Extends {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtLabel(n *ast.StmtLabel) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtLabel(n)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtNamespace(n *ast.StmtNamespace) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtNamespace(n)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtNop(n *ast.StmtNop) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtNop(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtProperty(n *ast.StmtProperty) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtProperty(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtPropertyList(n *ast.StmtPropertyList) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtPropertyList(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Modifiers {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Modifiers {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Props {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Props {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Type)
+	t.Traverse(n.Type)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtReturn(n *ast.StmtReturn) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtReturn(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtStatic(n *ast.StmtStatic) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtStatic(n)
+	}
 
-    for _, nn := range n.Vars {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Vars {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtStaticVar(n *ast.StmtStaticVar) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtStaticVar(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtStmtList(n *ast.StmtStmtList) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtStmtList(n)
+	}
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtSwitch(n *ast.StmtSwitch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtSwitch(n)
+	}
 
-    for _, nn := range n.Cases {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Cases {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Cond)
+	t.Traverse(n.Cond)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtThrow(n *ast.StmtThrow) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtThrow(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtTrait(n *ast.StmtTrait) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtTrait(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtTraitUse(n *ast.StmtTraitUse) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtTraitUse(n)
+	}
 
-    for _, nn := range n.Adaptations {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Adaptations {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Traits {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Traits {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtTraitUseAlias(n *ast.StmtTraitUseAlias) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtTraitUseAlias(n)
+	}
 
-    t.Traverse(n.Alias)
+	t.Traverse(n.Alias)
 
-    t.Traverse(n.Method)
+	t.Traverse(n.Method)
 
-    t.Traverse(n.Modifier)
+	t.Traverse(n.Modifier)
 
-    t.Traverse(n.Trait)
+	t.Traverse(n.Trait)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtTraitUsePrecedence(n *ast.StmtTraitUsePrecedence) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtTraitUsePrecedence(n)
+	}
 
-    for _, nn := range n.Insteadof {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Insteadof {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Method)
+	t.Traverse(n.Method)
 
-    t.Traverse(n.Trait)
+	t.Traverse(n.Trait)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtTry(n *ast.StmtTry) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtTry(n)
+	}
 
-    for _, nn := range n.Catches {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Catches {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Finally)
+	t.Traverse(n.Finally)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtUnset(n *ast.StmtUnset) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtUnset(n)
+	}
 
-    for _, nn := range n.Vars {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Vars {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtUse(n *ast.StmtUseList) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtUse(n)
+	}
 
-    t.Traverse(n.Type)
+	t.Traverse(n.Type)
 
-    for _, nn := range n.Uses {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Uses {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtGroupUse(n *ast.StmtGroupUseList) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtGroupUse(n)
+	}
 
-    t.Traverse(n.Prefix)
+	t.Traverse(n.Prefix)
 
-    t.Traverse(n.Type)
+	t.Traverse(n.Type)
 
-    for _, nn := range n.Uses {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Uses {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtUseDeclaration(n *ast.StmtUse) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtUseDeclaration(n)
+	}
 
-    t.Traverse(n.Alias)
+	t.Traverse(n.Alias)
 
-    t.Traverse(n.Type)
+	t.Traverse(n.Type)
 
-    t.Traverse(n.Use)
+	t.Traverse(n.Use)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) StmtWhile(n *ast.StmtWhile) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.StmtWhile(n)
+	}
 
-    t.Traverse(n.Cond)
+	t.Traverse(n.Cond)
 
-    t.Traverse(n.Stmt)
+	t.Traverse(n.Stmt)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprArray(n *ast.ExprArray) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprArray(n)
+	}
 
-    for _, nn := range n.Items {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Items {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprArrayDimFetch(n *ast.ExprArrayDimFetch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprArrayDimFetch(n)
+	}
 
-    t.Traverse(n.Dim)
+	t.Traverse(n.Dim)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprArrayItem(n *ast.ExprArrayItem) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprArrayItem(n)
+	}
 
-    t.Traverse(n.Key)
+	t.Traverse(n.Key)
 
-    t.Traverse(n.Val)
+	t.Traverse(n.Val)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprArrowFunction(n *ast.ExprArrowFunction) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprArrowFunction(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    for _, nn := range n.Params {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Params {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.ReturnType)
+	t.Traverse(n.ReturnType)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBitwiseNot(n *ast.ExprBitwiseNot) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBitwiseNot(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBooleanNot(n *ast.ExprBooleanNot) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBooleanNot(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBrackets(n *ast.ExprBrackets) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBrackets(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprClassConstFetch(n *ast.ExprClassConstFetch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprClassConstFetch(n)
+	}
 
-    t.Traverse(n.Class)
+	t.Traverse(n.Class)
 
-    t.Traverse(n.Const)
+	t.Traverse(n.Const)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprClone(n *ast.ExprClone) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprClone(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprClosure(n *ast.ExprClosure) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprClosure(n)
+	}
 
-    for _, nn := range n.AttrGroups {
-        nn.Accept(t)
-    }
+	for _, nn := range n.AttrGroups {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Params {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Params {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.ReturnType)
+	t.Traverse(n.ReturnType)
 
-    for _, nn := range n.Stmts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Stmts {
+		nn.Accept(t)
+	}
 
-    for _, nn := range n.Uses {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Uses {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprClosureUse(n *ast.ExprClosureUse) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprClosureUse(n)
+	}
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprConstFetch(n *ast.ExprConstFetch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprConstFetch(n)
+	}
 
-    t.Traverse(n.Const)
+	t.Traverse(n.Const)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprEmpty(n *ast.ExprEmpty) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprEmpty(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprErrorSuppress(n *ast.ExprErrorSuppress) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprErrorSuppress(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprEval(n *ast.ExprEval) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprEval(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprExit(n *ast.ExprExit) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprExit(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprFunctionCall(n *ast.ExprFunctionCall) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprFunctionCall(n)
+	}
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Function)
+	t.Traverse(n.Function)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprInclude(n *ast.ExprInclude) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprInclude(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprIncludeOnce(n *ast.ExprIncludeOnce) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprIncludeOnce(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprInstanceOf(n *ast.ExprInstanceOf) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprInstanceOf(n)
+	}
 
-    t.Traverse(n.Class)
+	t.Traverse(n.Class)
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprIsset(n *ast.ExprIsset) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprIsset(n)
+	}
 
-    for _, nn := range n.Vars {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Vars {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprList(n *ast.ExprList) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprList(n)
+	}
 
-    for _, nn := range n.Items {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Items {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprMethodCall(n *ast.ExprMethodCall) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprMethodCall(n)
+	}
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Method)
+	t.Traverse(n.Method)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprNullsafeMethodCall(n *ast.ExprNullsafeMethodCall) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprNullsafeMethodCall(n)
+	}
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Method)
+	t.Traverse(n.Method)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprNew(n *ast.ExprNew) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprNew(n)
+	}
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Class)
+	t.Traverse(n.Class)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprPostDec(n *ast.ExprPostDec) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprPostDec(n)
+	}
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprPostInc(n *ast.ExprPostInc) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprPostInc(n)
+	}
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprPreDec(n *ast.ExprPreDec) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprPreDec(n)
+	}
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprPreInc(n *ast.ExprPreInc) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprPreInc(n)
+	}
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprPrint(n *ast.ExprPrint) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprPrint(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprPropertyFetch(n *ast.ExprPropertyFetch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprPropertyFetch(n)
+	}
 
-    t.Traverse(n.Prop)
+	t.Traverse(n.Prop)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprNullsafePropertyFetch(n *ast.ExprNullsafePropertyFetch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprNullsafePropertyFetch(n)
+	}
 
-    t.Traverse(n.Prop)
+	t.Traverse(n.Prop)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprRequire(n *ast.ExprRequire) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprRequire(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprRequireOnce(n *ast.ExprRequireOnce) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprRequireOnce(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprShellExec(n *ast.ExprShellExec) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprShellExec(n)
+	}
 
-    for _, nn := range n.Parts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Parts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprStaticCall(n *ast.ExprStaticCall) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprStaticCall(n)
+	}
 
-    for _, nn := range n.Args {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Args {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Call)
+	t.Traverse(n.Call)
 
-    t.Traverse(n.Class)
+	t.Traverse(n.Class)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprStaticPropertyFetch(n *ast.ExprStaticPropertyFetch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprStaticPropertyFetch(n)
+	}
 
-    t.Traverse(n.Class)
+	t.Traverse(n.Class)
 
-    t.Traverse(n.Prop)
+	t.Traverse(n.Prop)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprTernary(n *ast.ExprTernary) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprTernary(n)
+	}
 
-    t.Traverse(n.Cond)
+	t.Traverse(n.Cond)
 
-    t.Traverse(n.IfFalse)
+	t.Traverse(n.IfFalse)
 
-    t.Traverse(n.IfTrue)
+	t.Traverse(n.IfTrue)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprUnaryMinus(n *ast.ExprUnaryMinus) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprUnaryMinus(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprUnaryPlus(n *ast.ExprUnaryPlus) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprUnaryPlus(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprVariable(n *ast.ExprVariable) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprVariable(n)
+	}
 
-    t.Traverse(n.Name)
+	t.Traverse(n.Name)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprYield(n *ast.ExprYield) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprYield(n)
+	}
 
-    t.Traverse(n.Key)
+	t.Traverse(n.Key)
 
-    t.Traverse(n.Val)
+	t.Traverse(n.Val)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprYieldFrom(n *ast.ExprYieldFrom) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprYieldFrom(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprCastArray(n *ast.ExprCastArray) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprCastArray(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprCastBool(n *ast.ExprCastBool) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprCastBool(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprCastDouble(n *ast.ExprCastDouble) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprCastDouble(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprCastInt(n *ast.ExprCastInt) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprCastInt(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprCastObject(n *ast.ExprCastObject) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprCastObject(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprCastString(n *ast.ExprCastString) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprCastString(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprCastUnset(n *ast.ExprCastUnset) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprCastUnset(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssign(n *ast.ExprAssign) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssign(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignReference(n *ast.ExprAssignReference) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignReference(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignBitwiseAnd(n *ast.ExprAssignBitwiseAnd) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignBitwiseAnd(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignBitwiseOr(n *ast.ExprAssignBitwiseOr) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignBitwiseOr(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignBitwiseXor(n *ast.ExprAssignBitwiseXor) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignBitwiseXor(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignCoalesce(n *ast.ExprAssignCoalesce) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignCoalesce(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignConcat(n *ast.ExprAssignConcat) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignConcat(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignDiv(n *ast.ExprAssignDiv) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignDiv(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignMinus(n *ast.ExprAssignMinus) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignMinus(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignMod(n *ast.ExprAssignMod) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignMod(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignMul(n *ast.ExprAssignMul) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignMul(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignPlus(n *ast.ExprAssignPlus) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignPlus(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignPow(n *ast.ExprAssignPow) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignPow(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignShiftLeft(n *ast.ExprAssignShiftLeft) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignShiftLeft(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprAssignShiftRight(n *ast.ExprAssignShiftRight) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprAssignShiftRight(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.Traverse(n.Var)
+	t.Traverse(n.Var)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryBitwiseAnd(n *ast.ExprBinaryBitwiseAnd) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryBitwiseAnd(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryBitwiseOr(n *ast.ExprBinaryBitwiseOr) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryBitwiseOr(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryBitwiseXor(n *ast.ExprBinaryBitwiseXor) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryBitwiseXor(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryBooleanAnd(n *ast.ExprBinaryBooleanAnd) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryBooleanAnd(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryBooleanOr(n *ast.ExprBinaryBooleanOr) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryBooleanOr(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryCoalesce(n *ast.ExprBinaryCoalesce) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryCoalesce(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryConcat(n *ast.ExprBinaryConcat) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryConcat(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryDiv(n *ast.ExprBinaryDiv) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryDiv(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryEqual(n *ast.ExprBinaryEqual) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryEqual(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryGreater(n *ast.ExprBinaryGreater) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryGreater(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryGreaterOrEqual(n *ast.ExprBinaryGreaterOrEqual) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryGreaterOrEqual(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryIdentical(n *ast.ExprBinaryIdentical) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryIdentical(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryLogicalAnd(n *ast.ExprBinaryLogicalAnd) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryLogicalAnd(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryLogicalOr(n *ast.ExprBinaryLogicalOr) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryLogicalOr(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryLogicalXor(n *ast.ExprBinaryLogicalXor) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryLogicalXor(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryMinus(n *ast.ExprBinaryMinus) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryMinus(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryMod(n *ast.ExprBinaryMod) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryMod(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryMul(n *ast.ExprBinaryMul) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryMul(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryNotEqual(n *ast.ExprBinaryNotEqual) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryNotEqual(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryNotIdentical(n *ast.ExprBinaryNotIdentical) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryNotIdentical(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryPlus(n *ast.ExprBinaryPlus) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryPlus(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryPow(n *ast.ExprBinaryPow) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryPow(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryShiftLeft(n *ast.ExprBinaryShiftLeft) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryShiftLeft(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinaryShiftRight(n *ast.ExprBinaryShiftRight) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinaryShiftRight(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinarySmaller(n *ast.ExprBinarySmaller) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinarySmaller(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinarySmallerOrEqual(n *ast.ExprBinarySmallerOrEqual) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinarySmallerOrEqual(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprBinarySpaceship(n *ast.ExprBinarySpaceship) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprBinarySpaceship(n)
+	}
 
-    t.Traverse(n.Left)
+	t.Traverse(n.Left)
 
-    t.Traverse(n.Right)
+	t.Traverse(n.Right)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprMatch(n *ast.ExprMatch) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprMatch(n)
+	}
 
-    for _, nn := range n.Arms {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Arms {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) ExprThrow(n *ast.ExprThrow) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.ExprThrow(n)
+	}
 
-    t.Traverse(n.Expr)
+	t.Traverse(n.Expr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) MatchArm(n *ast.MatchArm) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.MatchArm(n)
+	}
 
-    for _, nn := range n.Exprs {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Exprs {
+		nn.Accept(t)
+	}
 
-    t.Traverse(n.ReturnExpr)
+	t.Traverse(n.ReturnExpr)
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) NameName(n *ast.Name) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.NameName(n)
+	}
 
-    for _, nn := range n.Parts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Parts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) NameFullyQualified(n *ast.NameFullyQualified) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.NameFullyQualified(n)
+	}
 
-    for _, nn := range n.Parts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Parts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) NameRelative(n *ast.NameRelative) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.NameRelative(n)
+	}
 
-    for _, nn := range n.Parts {
-        nn.Accept(t)
-    }
+	for _, nn := range n.Parts {
+		nn.Accept(t)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
 
 func (t *Traverser) NameNamePart(n *ast.NamePart) {
-    if !t.checkEntrance(n) {
-        return
-    }
+	if t.enter != nil && !t.enter.EnterNode(n) {
+		return
+	}
 
-    n.Accept(t.v)
+	if t.v != nil {
+		t.v.NameNamePart(n)
+	}
 
-    t.leave(n)
+	if t.leave != nil {
+		t.leave.LeaveNode(n)
+	}
 }
